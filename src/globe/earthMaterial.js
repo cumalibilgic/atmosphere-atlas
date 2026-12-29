@@ -123,7 +123,7 @@ const SURFACE = /* glsl */ `
     float path = 1.0 / (facing + 0.13) - 0.75;
     vec3 veil = 1.0 - exp(-BETA * path * 0.52);
     vec3 airlight = sunlight(mu + 0.10) * 1.35 + vec3(0.03, 0.05, 0.10) * twilight;
-    color = color * (1.0 - veil * 0.85) + veil * airlight * vec3(0.52, 0.80, 1.0) * (1.0 - 0.35 * uLayerMix * uLayerDim);
+    color = color * (1.0 - veil * 0.85) + veil * airlight * vec3(0.60, 0.82, 1.0) * (1.0 - 0.35 * uLayerMix * uLayerDim);
     color += mix(vec3(0.05, 0.09, 0.18), uAmbient, 0.12) * pow(1.0 - facing, 5.0) * 0.05;
 
     gl_FragColor = vec4(film(color) * uReveal, 1.0);
@@ -194,7 +194,7 @@ const HALO = /* glsl */ `
       float mu = mix(dot(p / r, sunDir), 0.55, uForceDay);
       sum += density * sunlight(mu + 0.05) * exp(-BETA * depth * 1.6);
     }
-    vec3 color = sum * (BETA * vec3(3.4, 4.6, 5.4) * rayleigh + vec3(1.0, 0.86, 0.72) * mie * 0.35 * (1.0 - uForceDay)) * (1.0 - uForceNight);
+    vec3 color = sum * (BETA * vec3(3.9, 4.5, 4.4) * rayleigh + vec3(1.0, 0.86, 0.72) * mie * 0.35 * (1.0 - uForceDay)) * (1.0 - uForceNight);
     // Airglow: the faint line that still outlines the night side in photographs from orbit.
     color += mix(vec3(0.10, 0.22, 0.42), uAmbient, 0.15) * depth * 0.018;
     color *= smoothstep(TOP, TOP - 0.02, sqrt(d2));
