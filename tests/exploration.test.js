@@ -1,9 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defaultDate, fetchPast, FIRST_DAY, inYear, lastChoice, lastDay, normalizeArchive, pairDays, presentYear, REACH, validDate, yearsAgo } from '../src/api/archive.js';
 import { maskGround, WIND_LEVELS } from '../src/api/gfs.js';
 import { LAYER_STYLES, paintLayer, styleName } from '../src/globe/layerStyles.js';
 import { traceWind } from '../src/globe/windField.js';
 
 const NOW = Date.UTC(2026, 11, 29, 18);
+const json = (body) => new Response(JSON.stringify(body));
 
 /* ---------- atmosphere levels ---------- */
 describe('atmosphere levels', () => {
@@ -50,5 +52,67 @@ describe('atmosphere levels', () => {
     expect(new Set(ranges)).toEqual(new Set(['bytes=20-29', 'bytes=30-39', 'bytes=40-49']));
     await expect(fetchLayer('wind', { level: '42', now: NOW })).rejects.toMatchObject({ code: 'badRequest' });
     vi.unstubAllGlobals();
+  });
+});
+
+/* ---------- time machine ---------- */
+describe('time machine dates', () => {
+  it('knows what the archive can hold', () => {
+    expect(lastDay(NOW)).toBe('2026-12-23');
+    expect(lastChoice(NOW)).toBe('2025-12-23');
+    expect(validDate(FIRST_DAY, NOW)).toBe(FIRST_DAY);
+    for (const bad of ['1940-01-01', '2025-12-24', '2025-02-30', '2024-13-01', 'yesterday', '', null]) expect(validDate(bad, NOW), String(bad)).toBeNull();
+  });
+  it('compares with the newest year that already has the day', () => {
+    expect(presentYear('1976-12-23', NOW)).toBe(2026);
+    expect(presentYear('1976-12-24', NOW)).toBe(2025);
+    expect(presentYear('1976-12-30', Date.UTC(2027, 0, 3))).toBe(2025);
+  });
+  it('handles leap days', () => {
+    expect(inYear('2024-02-29', 2023)).toBe('2023-02-28');
+    expect(inYear('2024-02-29', 2020)).toBe('2020-02-29');
+    expect(yearsAgo('1976-12-08', 10, NOW)).toBe('2016-12-08');
+  });
+  it('starts on a day whose whole month is complete', () => {
+    expect(defaultDate(NOW)).toBe('1976-12-08');
+    for (let d = 0; d < 366; d += 5) expect(validDate(defaultDate(NOW + d * 86400000), NOW + d * 86400000)).not.toBeNull();
+  });
+});
+
+describe('time machine data', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const days = (start, n, value) => ({ daily: { time: Array.from({ length: n }, (_, i) => new Date(Date.parse(start) + i * 86400000).toISOString().slice(0, 10)), temperature_2m_mean: Array.from({ length: n }, (_, i) => value(i)) } });
+
+  it('asks one fixed model for both periods and stays inside the archive', async () => {
+    const urls = [];
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      const q = new URL(url).searchParams;
+      urls.push(Object.fromEntries(q));
+      return json(days(q.get('start_date'), 31, (i) => i));
+    }));
+    const data = await fetchPast({ latitude: 10, longitude: 20 }, '1940-01-05', { now: NOW });
+    expect(urls.map((u) => u.models)).toEqual(['era5', 'era5']);
+    expect(urls.map((u) => [u.start_date, u.end_date])).toEqual([['1940-01-01', '1940-01-20'], ['2025-12-21', '2026-01-20']]);
+    expect(data).toMatchObject({ date: '1940-01-05', present: '2026-01-05' });
+    expect(data.days).toHaveLength(REACH * 2 + 1);
+    expect(data.days[0].past).toBeNull(); // before the archive begins
+    expect(data.days[REACH]).toMatchObject({ offset: 0, past: { mean: 4 }, present: { mean: 15 } });
+  });
+  it('never turns a missing value into zero', () => {
+    const map = normalizeArchive(days('2026-12-20', 3, (i) => [5, null, undefined][i]));
+    expect([...map.values()].map((d) => d.mean)).toEqual([5, null, null]);
+    expect([...map.values()][0]).toMatchObject({ precip: null, wind: null, code: null });
+    expect(() => normalizeArchive({ error: true })).toThrow();
+  });
+  it('pairs days by distance, so a leap day shifts nothing', () => {
+    const a = normalizeArchive(days('2024-02-14', 31, (i) => i));
+    const b = normalizeArchive(days('2023-02-13', 31, (i) => i));
+    const pairs = pairDays('2024-02-29', '2023-02-28', a, b);
+    expect(pairs.every((p) => p.past?.mean === p.present?.mean && p.past)).toBe(true);
+  });
+  it('refuses unusable dates before asking the service', async () => {
+    vi.stubGlobal('fetch', vi.fn());
+    await expect(fetchPast({ latitude: 1, longitude: 1 }, '1900-01-01', { now: NOW })).rejects.toMatchObject({ code: 'badRequest' });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
