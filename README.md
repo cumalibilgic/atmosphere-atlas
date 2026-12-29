@@ -17,13 +17,13 @@ A cinematic 3D weather atlas that runs in the browser. Pick any place on the pla
 
 </div>
 
-![Atmosphere Atlas showing the sunlit Earth, a clear sky over New York and the forecast for the next 24 hours](docs/screenshot-explore.webp)
+![Atmosphere Atlas showing the sunlit Earth, an overcast New York and the forecast for the next 24 hours](docs/screenshot-explore.webp)
 
 ## Live Demo
 
 **<https://cumalibilgic.github.io/atmosphere-atlas/>** needs no account and no API key.
 
-[![A 24 second tour: search Istanbul, fly there, continue to Tokyo, switch on the wind layer and compare both cities](docs/demo.webp)](docs/demo.mp4)
+[![A 32 second demo: the world tour flies to two stops, the wind layer climbs to the jet stream, and the Time Machine compares Yakutsk in 1976 and 2026](docs/demo.webp)](docs/demo.mp4)
 
 <sub>Recorded in the running app with live data. <a href="docs/demo.mp4">Watch it as a sharper MP4</a>.</sub>
 
@@ -53,7 +53,7 @@ One shader draws sun, cloud, rain on glass, layered snow, drifting fog, distant 
 
 ## Global Weather Layers
 
-![Wind speed and streamlines over the Atlantic with a legend](docs/screenshot-wind.webp)
+![Wind at 250 hPa over the Americas: jet streams, streamlines, the level buttons and a legend](docs/screenshot-wind.webp)
 
 Temperature, wind, cloud cover and precipitation come from the complete 0.5° grid of the **NOAA GFS** model, not from a handful of cities stretched over a map. The browser requests only the bytes of one field (roughly 170 to 280 KB, two fields for wind) and decodes the GRIB2 data itself. The legend always names the model run and the time shown.
 
@@ -63,15 +63,19 @@ The wind layer can climb from 10 m to 850, 700, 500, 250 and 100 hPa, roughly 1.
 
 ## World Tour
 
+![The tour stops in Yakutsk, the coldest place in the sample pool at −43°C](docs/screenshot-tour.webp)
+
 The tour reads the current weather of 24 sample cities and picks up to seven: the coldest and warmest of them, then storm, snow, rain, strong wind, humid air or a clear sky where they really occur. The card names the reason for each stop. Dragging the globe, choosing a city or opening another view pauses the tour. With reduced motion it never advances by itself.
 
 ## Time Machine
+
+![New York on 8 December 1976 and 2026: a table and a chart of 31 days](docs/screenshot-past.webp)
 
 Pick a date from 2 January 1940 onwards and compare it with the same day of the newest year in the archive. Both sides come from one model, the **ERA5** reanalysis, so they are comparable. The newest days arrive about five days late, and days without data stay empty. One day or month shows weather, not climate change.
 
 ## Weather Story
 
-> In Québec, snow is expected this afternoon. In the evening, the rain or snow is expected to ease. The chance of precipitation peaks around 14:00 at 98%.
+> In Québec, snow is expected this afternoon. In the evening, the rain or snow is expected to ease. The chance of precipitation peaks around 14:00 at 95%.
 
 A few sentences describe the hours ahead in English or Turkish. They are built by fixed rules from the hourly forecast, without a language model, and are always worded as a forecast.
 
@@ -83,9 +87,9 @@ A few sentences describe the hours ahead in English or Turkish. They are built b
 
 ### Mobile
 
-| First screen | Global layers |
-| :---: | :---: |
-| <img src="docs/screenshot-mobile.webp" width="360" alt="Phone view with search, compact globe, city, temperature and condition"> | <img src="docs/screenshot-mobile-layers.webp" width="360" alt="Phone view with the open layer menu and its legend"> |
+| First screen | Wind levels | World Tour |
+| :---: | :---: | :---: |
+| <img src="docs/screenshot-mobile.webp" width="260" alt="Phone view with search, compact globe, city, temperature and condition"> | <img src="docs/screenshot-mobile-layers.webp" width="260" alt="Phone view with the open layer menu, six wind levels and the legend"> | <img src="docs/screenshot-mobile-tour.webp" width="260" alt="Phone view with the tour player above the navigation"> |
 
 ## Architecture
 
