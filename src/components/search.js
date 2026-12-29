@@ -11,13 +11,13 @@ const DEBOUNCE = 320;
  * Accessible city combobox (ARIA 1.2 "list autocomplete" pattern). Used by the main search and by
  * the comparison lab. `form` is an empty <form> that receives the controls.
  */
-export function createCitySearch(form, { store, id, onSelect, labelKey = 'search.label', placeholderKey = 'search.placeholder' }) {
+export function createCitySearch(form, { store, id, onSelect, labelKey = 'search.label', placeholderKey = 'search.placeholder', recents = () => [] }) {
   const input = el('input', { id: `${id}-input`, type: 'text', inputmode: 'search', enterkeyhint: 'search', role: 'combobox', autocomplete: 'off', autocapitalize: 'words', spellcheck: 'false', maxlength: 80, 'aria-autocomplete': 'list', 'aria-expanded': 'false', 'aria-controls': `${id}-list` });
   const label = el('label', { for: `${id}-input`, class: 'sr-only', 'data-i18n': labelKey, text: t(labelKey) });
   const clear = el('button', { type: 'button', class: 'search-clear', hidden: true, 'data-i18n-label': 'search.clear', 'aria-label': t('search.clear') }, icon('close'));
   const list = el('ul', { id: `${id}-list`, role: 'listbox', 'data-i18n-label': labelKey, 'aria-label': t(labelKey) });
   const message = el('p', { class: 'search-message', role: 'status' });
-  const popup = el('div', { class: 'search-popup', hidden: true }, list, message);
+  const popup = el('div', { class: 'search-popup', hidden: true }, message, list);
   form.append(label, el('span', { class: 'search-icon' }, icon('search')), input, clear, popup);
 
   let results = [];
@@ -57,7 +57,26 @@ export function createCitySearch(form, { store, id, onSelect, labelKey = 'search
     onSelect(city);
   }
 
+  /** An empty field offers the places visited last. Nothing is preselected, so Enter stays harmless. */
+  function showRecents() {
+    results = recents();
+    if (!results.length) return;
+    fill();
+    message.classList.remove('sr-only');
+    setText(message, t('history.recent'));
+    setActive(-1);
+    open(true);
+  }
+
   function render(query) {
+    fill();
+    message.classList.toggle('sr-only', results.length > 0);
+    setText(message, results.length ? t('search.count', { n: results.length }) : t('search.none', { query }));
+    setActive(results.length ? 0 : -1);
+    open(true);
+  }
+
+  function fill() {
     list.replaceChildren(
       ...results.map((city, i) =>
         el(
@@ -69,10 +88,6 @@ export function createCitySearch(form, { store, id, onSelect, labelKey = 'search
         )
       )
     );
-    message.classList.toggle('sr-only', results.length > 0);
-    setText(message, results.length ? t('search.count', { n: results.length }) : t('search.none', { query }));
-    setActive(results.length ? 0 : -1);
-    open(true);
   }
 
   async function run(query) {
@@ -101,7 +116,10 @@ export function createCitySearch(form, { store, id, onSelect, labelKey = 'search
     clear.hidden = !input.value;
     clearTimeout(timer);
     request?.abort();
-    if (query.length < 2) return reset();
+    if (query.length < 2) {
+      reset();
+      return input.value ? undefined : showRecents();
+    }
     timer = setTimeout(run, DEBOUNCE, query);
   });
   input.addEventListener('keydown', (e) => {
@@ -116,7 +134,7 @@ export function createCitySearch(form, { store, id, onSelect, labelKey = 'search
     open(true);
     e.preventDefault();
   });
-  input.addEventListener('focus', () => results.length && open(true));
+  input.addEventListener('focus', () => (results.length ? open(true) : !input.value && showRecents()));
   clear.addEventListener('click', () => {
     input.value = '';
     clear.hidden = true;

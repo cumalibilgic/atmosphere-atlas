@@ -24,7 +24,7 @@ import { createWeatherEffects } from './effects/weatherEffects.js';
 import { createFlatMap } from './globe/flatMap.js';
 import { createGlobeControls, createTelemetry } from './globe/globeControls.js';
 import { buildHash, parseHash } from './state/route.js';
-import { readJson, sanitizeCityList, sanitizePrefs, writeJson } from './state/storage.js';
+import { MAX_HISTORY, readJson, sanitizeCityList, sanitizePrefs, writeJson } from './state/storage.js';
 import { createStore } from './state/store.js';
 import { sameCity, sanitizeCity } from './utils/city.js';
 import { $, $$ } from './utils/dom.js';
@@ -56,6 +56,7 @@ const store = createStore({
   compare: sanitizeCityList(readJson('compare'), 3),
   compareData: {},
   discovery: null,
+  history: sanitizeCityList(readJson('history'), MAX_HISTORY),
   locating: false,
   light: 'live',
   sceneKind: null,
@@ -91,7 +92,7 @@ $('#lang-toggle').addEventListener('click', () => actions.setPrefs({ lang: store
 
 /* ---------- interface ---------- */
 const sound = createAmbientSound();
-createCitySearch($('#search'), { store, id: 'main', onSelect: (city) => actions.selectCity(city, { view: 'explore' }) });
+createCitySearch($('#search'), { store, id: 'main', recents: () => store.get().history.slice(0, 6), onSelect: (city) => actions.selectCity(city, { view: 'explore' }) });
 createDiscover($('#discover'), ctx);
 createWeatherPanel($('#hero'), ctx);
 createTimeline($('#timeline'), ctx);

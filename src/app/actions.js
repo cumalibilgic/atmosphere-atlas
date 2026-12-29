@@ -2,7 +2,7 @@ import { fetchAirQuality } from '../api/airQuality.js';
 import { isAbort } from '../api/http.js';
 import { fetchBrief, fetchWeather, lastKnownWeather, WEATHER_TTL } from '../api/weather.js';
 import { CITY_POOL } from '../data/cities.js';
-import { DEFAULT_PREFS, MAX_FAVORITES, writeJson } from '../state/storage.js';
+import { DEFAULT_PREFS, MAX_FAVORITES, MAX_HISTORY, writeJson } from '../state/storage.js';
 import { sameCity, sanitizeCity } from '../utils/city.js';
 import { describeWeather, isWet } from '../utils/weatherCodes.js';
 
@@ -68,8 +68,22 @@ export function createActions(store, notify) {
         return;
       }
       store.set({ ...patch, weather: null, air: null, airStatus: 'loading', weatherStatus: 'loading', previewTime: null, selectedDay: null });
-      if (city.kind !== 'me') persist('last-city', city);
+      if (city.kind !== 'me') {
+        persist('last-city', city);
+        actions.remember(city);
+      }
       return load(city);
+    },
+    /** Newest first, each place once. The browser location never gets here. */
+    remember(city) {
+      const history = [city, ...store.get().history.filter((c) => !sameCity(c, city))].slice(0, MAX_HISTORY);
+      store.set({ history });
+      persist('history', history);
+    },
+    clearHistory() {
+      store.set({ history: [] });
+      persist('history', []);
+      notify('history.cleared');
     },
     refresh: ({ silent = false } = {}) => load(store.get().city, { force: true, announce: !silent }),
     refreshIfOld() {
@@ -209,14 +223,14 @@ export function createActions(store, notify) {
     },
 
     clearStored() {
-      ['prefs', 'favorites', 'compare', 'last-city', 'last-weather', 'motion-note'].forEach((k) => {
+      ['prefs', 'favorites', 'compare', 'history', 'last-city', 'last-weather', 'motion-note'].forEach((k) => {
         try {
           localStorage.removeItem(`atmosphere-atlas:${k}`);
         } catch {
           /* storage is blocked, nothing to clear */
         }
       });
-      store.set({ favorites: [], favoriteData: {}, compare: [], compareData: {}, prefs: { ...DEFAULT_PREFS, lang: store.get().prefs.lang } });
+      store.set({ favorites: [], history: [], favoriteData: {}, compare: [], compareData: {}, prefs: { ...DEFAULT_PREFS, lang: store.get().prefs.lang } });
       notify('about.cleared');
     }
   };
