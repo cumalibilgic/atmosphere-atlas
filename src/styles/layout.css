@@ -1,0 +1,53 @@
+/* ---------- top bar ---------- */
+.topbar { position: fixed; inset: 0 0 auto; height: var(--bar); z-index: 20; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 20px 0 var(--gutter); pointer-events: none; background: linear-gradient(rgb(5 9 20 / 0.6), transparent); }
+.topbar > * { pointer-events: auto; }
+.brand { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; justify-self: start; }
+.brand-mark { width: 38px; height: 38px; fill: none; stroke-linecap: round; stroke-width: 1.5; }
+.brand-mark > circle { fill: var(--accent); }
+.brand-mark .air { stroke: var(--deep); }
+.brand-mark .orbit path { stroke: var(--text); opacity: 0.75; }
+.brand-mark .sat { fill: var(--gold); }
+.brand-mark .orbit { transform-origin: 20px 20px; transition: transform 1.2s var(--ease); }
+.brand:hover .orbit { transform: rotate(180deg); }
+.brand-name { font-size: 17px; font-weight: 640; font-stretch: 122%; letter-spacing: -0.005em; white-space: nowrap; }
+.brand-name span { font-weight: 300; }
+
+.views { display: flex; gap: 4px; }
+.views button { position: relative; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; color: var(--muted); font-weight: 500; transition: color 0.2s; }
+.views button:hover, .views [aria-current] { color: var(--text); }
+.views button::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transition: transform 0.35s var(--ease); }
+.views [aria-current]::after { transform: none; }
+.views .icon { width: 18px; height: 18px; }
+
+.topbar-tools { justify-self: end; display: flex; align-items: center; gap: 6px; }
+.pair { display: flex; height: 40px; align-items: center; font-size: 13px; font-weight: 500; color: rgb(241 245 255 / 0.68); border-radius: 8px; }
+.pair span { padding: 5px 8px; border-radius: 7px; transition: background-color 0.2s, color 0.2s; }
+.pair:hover { color: var(--text); }
+.pair[data-on='c'] [data-value='c'], .pair[data-on='f'] [data-value='f'], .pair[data-on='tr'] [data-value='tr'], .pair[data-on='en'] [data-value='en'] { background: rgb(241 245 255 / 0.16); color: var(--text); }
+
+/* ---------- wide layout: one screen, no page scroll ---------- */
+main { position: relative; display: grid; height: 100dvh; min-height: 600px; grid-template-columns: minmax(0, 1fr) var(--panel); grid-template-rows: var(--bar) auto minmax(0, 1fr) auto; overflow: hidden; }
+/* Space darkens towards the panel, so text never sits on the planet. */
+main::after { content: ''; position: absolute; inset: 0 0 0 auto; width: calc(var(--panel) + 120px); background: linear-gradient(90deg, transparent, var(--bg) 130px); pointer-events: none; }
+.stage { grid-area: 1 / 1 / 4 / 2; position: relative; min-width: 0; }
+#globe { position: fixed; inset: 0; }
+.stage-ui { position: absolute; inset: var(--bar) 0 0; pointer-events: none; z-index: 3; }
+.stage-ui > * { pointer-events: auto; }
+.hero { grid-area: 2 / 2 / 3 / 3; position: relative; z-index: 2; padding: 6px var(--gutter) 18px; min-height: 322px; }
+.details { grid-area: 3 / 2 / 5 / 3; position: relative; z-index: 2; padding: 0 var(--gutter) 40px; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.timeline, .lab-chart { grid-area: 4 / 1 / 5 / 2; position: relative; z-index: 4; min-width: 0; padding: 10px 8px 14px var(--gutter); background: linear-gradient(transparent, rgb(5 9 20 / 0.82) 34%); }
+.lab, .saved { grid-area: 2 / 2 / 5 / 3; position: relative; z-index: 2; padding: 14px var(--gutter) 44px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.credits { position: fixed; right: 0; bottom: 0; z-index: 5; width: var(--panel); padding: 8px var(--gutter) 11px; display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); background: linear-gradient(transparent, var(--bg) 45%); }
+.credits .link { color: inherit; }
+.credits a:hover, .credits .link:hover { color: var(--text); }
+
+main.has-failed :is(.details, .timeline) { visibility: hidden; }
+
+/* ---------- stage widgets ---------- */
+.finder { position: absolute; left: var(--gutter); top: 8px; width: min(324px, calc(100% - 110px)); }
+.finder-row { display: flex; gap: 8px; }
+.icon-btn.boxed { width: 44px; height: 44px; background: rgb(16 26 43 / 0.78); border: 1px solid var(--line); }
+.globe-tools { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 2px; padding: 4px; border-radius: 99px; background: rgb(8 15 32 / 0.6); border: 1px solid var(--line); }
+.telemetry { position: absolute; left: var(--gutter); bottom: 14px; display: grid; gap: 7px; font-size: 13px; text-shadow: 0 0 6px var(--bg), 0 0 12px var(--bg); }
+.telemetry dt { font-size: 12px; color: var(--muted); }
+.telemetry dd { font-weight: 500; line-height: 1.25; }
