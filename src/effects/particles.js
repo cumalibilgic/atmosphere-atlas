@@ -1,3 +1,5 @@
+import { moonPhase } from './sceneParams.js';
+
 /**
  * Canvas layers for the weather window. Every layer is { draw(ctx, w, h, dt, time) } and keeps its
  * particles in normalised or pixel space; weatherEffects.js combines and cross-fades them.
@@ -101,12 +103,7 @@ export function starLayer(count, strength = 1) {
   };
 }
 
-/** Moon with its real illuminated fraction, from the mean synodic month. */
-export function moonPhase(ms = Date.now()) {
-  const age = ((ms / 86400000 - 10962.76) / 29.530588853) % 1; // new moon: 2000-01-06 18:14 UTC
-  return (age + 1) % 1;
-}
-
+/** Moon with its real illuminated fraction. */
 export function moonLayer(alpha = 1) {
   const phase = moonPhase();
   const R = 25;

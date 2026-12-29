@@ -8,6 +8,16 @@
 
 **Canlı demo:** <https://cumalibilgic.github.io/atmosphere-atlas/>
 
+## Öne çıkanlar
+
+- **Sinematik Dünya:** ince saçılımlı atmosfer, gerçek UTC zamanından hesaplanan gece-gündüz sınırı ve kesintisiz kamera uçuşları.
+- **Weather Cinema:** güneş, yağmur, kar, sis, fırtına ve gece sahneleri. Bulut oranı, yağış, rüzgâr, günün saati ve ay evresi gerçek veriden gelir.
+- **Hava hikâyesi:** saatlik tahminden üretilen, ihtimalleri belirten kısa Türkçe ve İngilizce metin.
+- **Küresel katmanlar:** NOAA GFS modelinin tam küresel ızgarasından sıcaklık, rüzgâr, bulut örtüsü ve yağış.
+- **Keşif:** favoriler, şehir karşılaştırma, "Beni şaşırt" ve son 12 yerin geçmişi.
+
+![Küresel rüzgâr katmanı](docs/screenshot-wind.png)
+
 ## Yerelde çalıştırma
 
 Node.js 22.12 veya üzeri gerekir.
@@ -40,7 +50,8 @@ npm run preview
 
 - Veriler [Open-Meteo](https://open-meteo.com/) servisinden canlı alınır (CC BY 4.0). Ücretsiz API ticari olmayan kullanım içindir.
 - Değerler hava modellerinden gelir; yer istasyonu ölçümü değildir.
-- Dünya üzerindeki bulut katmanı dekoratiftir. Gündüz ve gece sınırı ise gerçek UTC zamanından hesaplanır.
+- Küresel katmanlar [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) model tahminidir; canlı ölçüm veya radar değildir. En yakın üç saatlik adımı gösterir ve şehir panelinden farklı bir modele dayandığı için değerler ayrışabilir. Veri yalnızca katman açılınca indirilir.
+- Varsayılan bulut katmanı dekoratiftir ve küresel katman açıkken gizlenir. Gündüz ve gece sınırı ise gerçek UTC zamanından hesaplanır.
 - "Konumumu kullan" yalnızca düğmeye basınca izin ister. Konumunuz hava verisi için Open-Meteo'ya gönderilir; kaydedilmez ve URL'ye yazılmaz.
 - Sisteminiz hareketi azaltmayı istiyorsa animasyonlar kapalı başlar; ayarlardan açabilirsiniz.
 

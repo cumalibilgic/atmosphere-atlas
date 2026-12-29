@@ -11,6 +11,7 @@ import { motionAllowed, selectConditions } from './app/selectors.js';
 import { COMPARE_COLORS, createComparison } from './components/comparison.js';
 import { createDetails } from './components/details.js';
 import { createDiscover } from './components/discover.js';
+import { createLayers } from './components/layers.js';
 import { createFavorites } from './components/favorites.js';
 import { hydrateIcons } from './components/icons.js';
 import { createCitySearch } from './components/search.js';
@@ -20,19 +21,23 @@ import { showToast } from './components/toast.js';
 import { createWeatherPanel } from './components/weatherPanel.js';
 import { CITY_POOL, DEFAULT_CITY } from './data/cities.js';
 import { createAmbientSound } from './effects/ambientSound.js';
+import { createCinema } from './effects/cinema.js';
 import { createWeatherEffects } from './effects/weatherEffects.js';
 import { createFlatMap } from './globe/flatMap.js';
 import { createGlobeControls, createTelemetry } from './globe/globeControls.js';
 import { buildHash, parseHash } from './state/route.js';
-import { readJson, sanitizeCityList, sanitizePrefs, writeJson } from './state/storage.js';
+import { MAX_HISTORY, readJson, sanitizeCityList, sanitizePrefs, writeJson } from './state/storage.js';
 import { createStore } from './state/store.js';
-import { sameCity, sanitizeCity } from './utils/city.js';
+import { formatCoords, sameCity, sanitizeCity } from './utils/city.js';
 import { $, $$ } from './utils/dom.js';
 import { cityLabel } from './utils/label.js';
 import { sunState } from './utils/time.js';
 import { setLanguage, t, translateDocument } from './utils/translations.js';
 
 const html = document.documentElement;
+// ?renderer=2d forces the map and the 2D sky, which makes both fallbacks easy to test.
+const forced2d = new URLSearchParams(location.search).get('renderer') === '2d';
+const stacked = matchMedia('(max-width: 999px), (max-height: 599px)');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const lowPower = (navigator.hardwareConcurrency ?? 8) <= 4 || (navigator.deviceMemory ?? 8) <= 2 || navigator.connection?.saveData === true;
 
@@ -56,6 +61,8 @@ const store = createStore({
   compare: sanitizeCityList(readJson('compare'), 3),
   compareData: {},
   discovery: null,
+  history: sanitizeCityList(readJson('history'), MAX_HISTORY),
+  layer: null, // { name, status, field } of the global model layer on the globe
   locating: false,
   light: 'live',
   sceneKind: null,
@@ -91,8 +98,9 @@ $('#lang-toggle').addEventListener('click', () => actions.setPrefs({ lang: store
 
 /* ---------- interface ---------- */
 const sound = createAmbientSound();
-createCitySearch($('#search'), { store, id: 'main', onSelect: (city) => actions.selectCity(city, { view: 'explore' }) });
+createCitySearch($('#search'), { store, id: 'main', recents: () => store.get().history.slice(0, 6), onSelect: (city) => actions.selectCity(city, { view: 'explore' }) });
 createDiscover($('#discover'), ctx);
+createLayers($('#layers'), ctx);
 createWeatherPanel($('#hero'), ctx);
 createTimeline($('#timeline'), ctx);
 createDetails($('#details'), ctx);
@@ -115,17 +123,19 @@ $('.brand').addEventListener('click', (e) => {
 store.watch(['view'], ({ view, city, compare }) => {
   $('#app').dataset.view = view;
   $$('.views [data-view]').forEach((b) => (b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  $('.sky').hidden = view !== 'explore';
   $('#panel').hidden = view !== 'explore';
   $('#details').hidden = view !== 'explore';
   $('#timeline').hidden = view === 'compare';
   $('#compare').hidden = $('#compare-chart').hidden = view !== 'compare';
   $('#favorites').hidden = view !== 'favorites';
   if (view === 'favorites') actions.loadFavorites();
-  if (view === 'compare') {
-    if (compare.length) actions.loadCompare();
-    else if (city) actions.addCompare(city);
-  }
+  if (view === 'compare') compare.length ? actions.loadCompare() : city && actions.addCompare(city);
 });
+// A direct link to the comparison opens the view before the city is known.
+store.watch(['city'], ({ view, city, compare }) => {
+  if (view === 'compare' && city && !compare.length) actions.addCompare(city);
+}, { immediate: false });
 store.watch(['weatherFailed'], ({ weatherFailed }) => $('#app').classList.toggle('has-failed', weatherFailed));
 store.watch(['view', 'city'], ({ view, city }) => {
   const hash = buildHash(view, city);
@@ -141,7 +151,20 @@ addEventListener('popstate', onRoute);
 addEventListener('hashchange', onRoute);
 
 /* ---------- weather mood: colours, canvas and sound follow the shown conditions ---------- */
-const effects = createWeatherEffects($('#sky'), { lowPower });
+let shown = null; // conditions the weather window shows, kept for a change of renderer
+let effects = forced2d ? null : createCinema($('#sky'), { lowPower, lampOffset: () => (stacked.matches ? 110 : 0), onLost: useCanvasSky });
+if (!effects) useCanvasSky();
+
+/** A canvas keeps its first context type for life, so the 2D version needs a new element. */
+function useCanvasSky() {
+  const canvas = document.createElement('canvas');
+  canvas.id = 'sky';
+  canvas.className = 'is-on';
+  $('#sky').replaceWith(canvas);
+  effects = createWeatherEffects(canvas, { lowPower });
+  effects.setMotion(motionAllowed(store.get()));
+  if (shown) effects.set(shown);
+}
 store.watch(['prefs', 'reducedMotion'], (s) => effects.setMotion(motionAllowed(s)));
 store.watch(['prefs'], ({ prefs }) => sound.setVolume(prefs.volume));
 store.watch(['weather', 'previewTime', 'prefs', 'minute'], (s) => {
@@ -149,26 +172,26 @@ store.watch(['weather', 'previewTime', 'prefs', 'minute'], (s) => {
   if (!c) return;
   html.dataset.mood = s.prefs.autoMood ? c.look.mood : 'fixed';
   const sun = sunState(c.day, c.time);
-  effects.set({ look: c.look, wind: c.wind, windDir: c.windDir, sunProgress: sun.kind === 'day' ? sun.progress : 0.5 });
+  shown = { look: c.look, wind: c.wind, windDir: c.windDir, cloud: c.cloud, precip: c.precip, sunProgress: sun.kind === 'day' ? sun.progress : 0.5 };
+  effects.set(shown);
   sound.set({ look: c.look, wind: c.wind });
   scene?.setAccent(accentColor());
 });
 const accentColor = () => getComputedStyle(html).getPropertyValue('--mood-accent').trim() || '#56b8ff';
 
 /* ---------- globe ---------- */
-const stacked = matchMedia('(max-width: 999px), (max-height: 599px)');
 
 /** Where the planet sits. Wide layout: canvas fills the window and Earth is centred in the free area. */
 function globeLayout() {
   const stage = $('.stage').getBoundingClientRect();
   if (stacked.matches) {
     const { width, height } = stage;
-    return { width, height, x: width / 2, y: height * 0.52, radius: Math.min(width * 0.41, height * 0.4) };
+    return { width, height: height + 70, x: width / 2, y: 96 + (height - 96) * 0.49, radius: Math.min(width * 0.4, (height - 96) * 0.47) };
   }
   const bar = $('.topbar').offsetHeight;
   const strip = store.get().view === 'compare' ? $('#compare-chart') : $('#timeline');
   const free = innerHeight - bar - strip.offsetHeight;
-  return { width: innerWidth, height: innerHeight, x: stage.width * 0.53, y: bar + free * 0.505, radius: Math.min(stage.width * 0.4, free * 0.455) };
+  return { width: innerWidth, height: innerHeight, x: stage.width * 0.53, y: bar + free * 0.53, radius: Math.min(stage.width * 0.34, free * 0.54) };
 }
 
 function placeGlobe() {
@@ -181,7 +204,7 @@ function placeGlobe() {
 }
 
 function markersFor({ view, city, compare, favorites, prefs }) {
-  const make = (c, role, color) => ({ key: `${role === 'dot' ? 'dot' : 'main'}:${c.id}`, city: c, role, color, label: cityLabel(c, prefs.lang), aria: t('globe.showCity', { city: cityLabel(c, prefs.lang) }) });
+  const make = (c, role, color) => ({ key: `${role === 'dot' ? 'dot' : 'main'}:${c.id}`, city: c, role, color, label: cityLabel(c, prefs.lang), note: role === 'selected' && c.kind !== 'point' ? formatCoords(c, prefs.lang, 1) : '', aria: t('globe.showCity', { city: cityLabel(c, prefs.lang) }) });
   const main = view === 'compare' ? compare.map((c, i) => make(c, 'compare', COMPARE_COLORS[i])) : city ? [make(city, 'selected')] : [];
   const taken = new Set(main.map((m) => String(m.city.id)));
   const rest = [...favorites, ...CITY_POOL].filter((c) => !taken.has(String(c.id)) && taken.add(String(c.id)));
@@ -222,9 +245,10 @@ function connectScene(next) {
   next.setLight(s.light);
   next.setClouds(s.prefs.clouds);
   next.setRotate(s.prefs.autoRotate);
+  next.setLayer(s.layer?.field ?? null);
   next.reveal();
   html.classList.add('globe-ready');
-  aim(s, { ms: 1700 });
+  aim(s, { ms: 2600 });
 }
 
 const pick = (point) => actions.selectCity({ ...point, kind: 'point' }, { view: 'explore' });
@@ -232,8 +256,7 @@ const select = (city) => actions.selectCity(city, { view: 'explore' });
 const useFlatMap = () => connectScene(createFlatMap($('#globe'), { onPick: pick, onSelect: select }));
 
 function hasWebGL() {
-  // ?renderer=2d forces the map, which makes the fallback easy to test.
-  if (new URLSearchParams(location.search).get('renderer') === '2d') return false;
+  if (forced2d) return false;
   try {
     const gl = document.createElement('canvas').getContext('webgl2');
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
@@ -289,6 +312,9 @@ let rotating = store.get().prefs.autoRotate;
 store.watch(['prefs'], ({ prefs }) => {
   if (prefs.autoRotate !== rotating) scene?.setRotate((rotating = prefs.autoRotate));
 });
+store.watch(['layer'], ({ layer }) => {
+  if (layer?.status !== 'loading') scene?.setLayer(layer?.field ?? null);
+}, { immediate: false });
 store.watch(['light'], ({ light }) => scene?.setLight(light), { immediate: false });
 
 let resizeFrame = 0;

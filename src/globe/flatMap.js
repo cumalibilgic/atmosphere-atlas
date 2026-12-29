@@ -1,3 +1,4 @@
+import { paintLayer } from './layerStyles.js';
 import { createMarkerElement, updateMarkerElement } from './markers.js';
 import { el } from '../utils/dom.js';
 import { subsolarPoint } from '../utils/solar.js';
@@ -10,8 +11,9 @@ import { t } from '../utils/translations.js';
 export function createFlatMap(host, { onPick, onSelect }) {
   const shade = el('canvas', { class: 'flat-shade', width: 360, height: 180, 'aria-hidden': 'true' });
   const layer = el('div', { class: 'flat-markers' });
+  const data = el('canvas', { class: 'flat-data', 'aria-hidden': 'true', hidden: true });
   const image = el('img', { src: `${import.meta.env.BASE_URL}textures/earth-day-2k.webp`, alt: '', draggable: 'false' });
-  const plane = el('div', { class: 'flat-plane' }, image, shade, layer);
+  const plane = el('div', { class: 'flat-plane' }, image, shade, data, layer);
   const note = el('p', { class: 'flat-note', 'data-i18n': 'globe.fallback', text: t('globe.fallback') });
   host.replaceChildren(el('div', { class: 'flat-map' }, plane, note));
 
@@ -93,6 +95,17 @@ export function createFlatMap(host, { onPick, onSelect }) {
       drawNight();
     },
     setClouds() {},
+    setLayer(field) {
+      data.hidden = !field;
+      if (!field) return;
+      const { width, height } = field;
+      const rows = paintLayer(field); // south to north, as WebGL wants it
+      const image = new ImageData(width, height);
+      for (let y = 0; y < height; y++) image.data.set(rows.subarray(y * width * 4, (y + 1) * width * 4), (height - 1 - y) * width * 4);
+      data.width = width;
+      data.height = height;
+      data.getContext('2d')?.putImageData(image, 0, 0);
+    },
     setPageScrolls() {},
     destroy() {
       clearInterval(timer);

@@ -6,46 +6,66 @@
   .compass-box { right: 2px; top: 34px; }
   .compass { width: 22px; height: 22px; }
 }
+/* The stage shows every second temperature when hours are narrow. */
+@media (min-width: 1000px) {
+  .tl-hour.minor:not(:hover, [aria-pressed='true'], :focus-visible) .tl-temp { opacity: 0; }
+}
 /* Short wide windows: tighten the hero so the instruments stay on screen. */
 @media (min-width: 1000px) and (max-height: 860px) {
-  .hero { min-height: 286px; padding-bottom: 8px; }
-  .temp { min-height: 92px; }
-  .temp-value { font-size: 100px; }
-  .temp-unit { font-size: 24px; margin-top: 10px; }
-  .hero-art .wi { width: 76px; height: 76px; }
+  .temp { min-height: 102px; margin-top: 18px; }
+  .temp-value { font-size: 132px; }
+  .temp-unit { font-size: 23px; }
+  .condition { font-size: 21px; }
   .metric { padding-block: 8px 7px; }
   .week button { min-height: 48px; }
+  .timeline { padding-top: 28px; }
+  .story { margin-bottom: 8px; }
+  .story-lead { font-size: 19px; }
+  .story-rest { font-size: 13px; }
+  .layers { margin-top: 14px; }
+  .telemetry div:nth-child(3) { display: none; }
+}
+@media (min-width: 1000px) and (max-height: 740px) {
+  .telemetry, .story-rest { display: none; }
+  .temp-value { font-size: 108px; }
+  .temp { min-height: 84px; margin-top: 12px; }
 }
 @media (min-width: 1700px) and (min-height: 960px) {
   body { font-size: 16px; }
-  .temp-value { font-size: 150px; }
-  .temp { min-height: 142px; }
+  .city-name { font-size: 42px; }
+  .temp { min-height: 172px; margin-top: 34px; }
+  .temp-value { font-size: 220px; }
+  .story-lead { font-size: 28px; }
+  .story-rest { font-size: 16px; }
   .metric { padding-block: 18px 16px; }
   .week button { min-height: 66px; }
 }
 
 /* ---------- stacked layout: tablets and phones ---------- */
 @media (max-width: 999px), (max-height: 599px) {
-  :root { --bar: 58px; --gutter: 24px; }
+  :root { --bar: 56px; --gutter: 24px; --stage: clamp(360px, 48svh, 560px); }
   main { display: flex; flex-direction: column; height: auto; min-height: 100dvh; overflow: clip; padding-top: var(--bar); }
   main::after { display: none; }
-  .topbar { background: linear-gradient(rgb(5 9 20 / 0.94) 55%, transparent); padding-right: 12px; }
+  .topbar { background: rgb(3 6 14 / 0.95); box-shadow: 0 6px 14px rgb(3 6 14 / 0.85); padding-right: 12px; }
 
-  .stage { height: clamp(360px, 56svh, 620px); flex: none; }
-  #globe { position: absolute; }
+  .stage { height: var(--stage); flex: none; }
+  #globe { position: absolute; bottom: -70px; } /* the planet sinks into the sky instead of being cut */
   .stage-ui { inset: 0; }
-  .finder { right: var(--gutter); top: 4px; width: auto; }
-  .globe-tools { top: auto; bottom: 18px; right: 12px; transform: none; }
-  .telemetry { bottom: 18px; }
+  .finder { right: var(--gutter); top: 2px; width: auto; }
+  .globe-tools { top: auto; bottom: 14px; right: 10px; transform: none; }
+  .telemetry { bottom: 14px; }
   .flat-map { inset: 104px 0 0; width: 100%; padding: 0 var(--gutter); align-content: start; }
   .flat-note { padding: 0 60px 0 0; }
 
-  .hero { min-height: 0; padding-top: 22px; padding-bottom: 26px; }
-  .sky { inset: -44px 0 -60px; mask-image: linear-gradient(transparent, #000 80px, #000 72%, transparent); mask-composite: add; }
-  .temp-value { font-size: clamp(116px, 34vw, 170px); }
-  .hero-art .wi { width: clamp(88px, 24vw, 140px); height: auto; }
+  /* The sky begins behind the planet and carries the city, the temperature and the story. */
+  .sky { position: absolute; inset: auto 0; width: 100%; top: calc(var(--bar) + var(--stage) - 90px); height: 700px; mask-image: linear-gradient(transparent, #000 130px, #000 70%, transparent); }
+  .hero { padding-top: 0; padding-bottom: 22px; }
+  .temp { margin-top: 20px; min-height: 128px; }
+  .temp-value { font-size: clamp(150px, 26vw, 210px); }
 
-  .timeline, .lab-chart { padding: 18px 0 18px var(--gutter); background: none; }
+  .timeline, .lab-chart { padding: 10px 0 18px var(--gutter); }
+  .timeline::before, .lab-chart::before { display: none; }
+  .story { padding-right: var(--gutter); margin-bottom: 20px; }
   .tl-track { grid-template-columns: repeat(var(--n, 24), 54px); width: max-content; }
   .tl-scroll { padding-right: var(--gutter); }
 
@@ -57,19 +77,33 @@
   .pair-blocks { padding-top: 6px; }
 
   .lab, .saved { padding-top: 24px; overflow: visible; }
+  main[data-view='favorites'] .timeline { display: none; } /* the list comes right after the planet */
   .lab-chart { padding-right: var(--gutter); }
-  .credits { position: static; width: auto; padding: 18px var(--gutter) 24px; flex-wrap: wrap; background: none; }
+  .credits { position: static; background: none; width: auto; padding: 18px var(--gutter) 24px; flex-wrap: wrap; }
+
+  /* Layers fold into one button beside Discover. */
+  .layers { position: absolute; top: 54px; right: 0; margin: 0; width: auto; display: grid; justify-items: end; pointer-events: none; }
+  .layers > * { pointer-events: auto; }
+  .layers-toggle { display: inline-flex; }
+  .layers-toggle.is-on { background: var(--accent); border-color: transparent; color: #071022; }
+  .layers-panel { display: none; }
+  .layers.is-open { z-index: 5; }
+  .layers.is-open .layers-panel { display: block; width: min(300px, calc(100vw - 36px)); margin-top: 8px; padding: 14px; border-radius: 18px; background: var(--deep); border: 1px solid var(--line-strong); box-shadow: var(--shadow); animation: rise 0.3s var(--ease); }
+  .layer-list { grid-template-columns: 1fr 1fr; margin: 0; }
+  .layer { height: 42px; }
+  .legend { padding: 0; background: none; border: 0; }
 }
 
 @media (min-width: 640px) and (max-width: 999px) {
-  .finder { right: auto; width: 340px; }
+  .finder { right: var(--gutter); }
+  .finder-row { max-width: 420px; }
 }
 
 /* ---------- phones ---------- */
 @media (max-width: 639px) {
   :root { --gutter: 18px; }
   .topbar { grid-template-columns: 1fr auto; }
-  .views { position: fixed; inset: auto 0 0; z-index: 30; justify-content: space-around; gap: 0; padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); background: rgb(8 15 32 / 0.96); border-top: 1px solid var(--line); }
+  .views { position: fixed; inset: auto 0 0; z-index: 30; justify-content: space-around; gap: 0; padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); background: var(--deep); border-top: 1px solid var(--line); }
   .views button { flex: 1; flex-direction: column; justify-content: center; gap: 2px; height: 52px; padding: 0; font-size: 12px; }
   .views .icon { width: 21px; height: 21px; }
   .views button::after { left: 34%; right: 34%; bottom: auto; top: -5px; }
@@ -77,26 +111,33 @@
   .topbar-tools #lang-toggle { display: none; } /* also in settings */
   .brand-name { font-size: 15px; }
   .brand { gap: 8px; }
-  .stage { height: clamp(370px, 58svh, 540px); }
-  .stage-ui .telemetry { font-size: 12px; gap: 3px; bottom: 12px; }
-  .telemetry div:nth-child(2) { display: none; }
-  .globe-tools { flex-direction: column; bottom: 8px; right: 8px; gap: 0; }
-  .globe-tools #globe-full { display: none; }
+  /* First screen on a phone: search, a compact planet, the city, its temperature and its weather. */
+  :root { --stage: clamp(300px, 44svh, 390px); }
+  .surprise { width: 42px; padding: 0; justify-content: center; }
+  .surprise span { display: none; }
+  .stage-ui .telemetry { display: none; }
+  .globe-tools { bottom: 2px; right: 4px; gap: 0; }
+  .globe-tools #globe-full, .globe-tools #globe-reset { display: none; }
+  .globe-tools .icon-btn { width: 44px; height: 42px; }
+  .city-name { font-size: 32px; }
+  .temp { margin-top: 14px; min-height: 112px; }
+  .temp-value { font-size: 142px; }
+  .temp-unit { font-size: 24px; }
+  .condition { font-size: 23px; }
+  .story-lead { font-size: 21px; }
+  .story-rest { font-size: 15px; }
   .discover-menu { padding: 10px; margin-inline: -8px; border-radius: 18px; background: rgb(5 9 20 / 0.8); }
   .chip { height: 42px; }
   .disc-card { width: min(272px, calc(100% - 50px)); }
   .hero-actions .icon-btn { width: 44px; height: 44px; }
   .metrics { grid-template-columns: 1fr 1fr; }
-  .metric { padding: 14px 10px 13px 0; }
-  .metric:not(:nth-child(3n + 1)) { padding-left: 0; border-left: 0; }
-  .metric:nth-child(even) { padding-left: 16px; border-left: 1px solid var(--line); }
+  .metric { padding: 14px 0 13px; }
   .metric:nth-child(n + 3) { border-top: 1px solid var(--line); }
-  .metric-value { font-size: 23px; }
   .compass-box { top: 12px; right: 4px; }
   .compass { width: 34px; height: 34px; }
   .pair-blocks { grid-template-columns: 1fr; }
   .pair-blocks .block { padding: 20px 0; }
-  .pair-blocks .block + .block { margin: 0; padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+  .pair-blocks .block + .block { margin: 0; padding-left: 0; border-top: 1px solid var(--line); }
   .sun-figure { max-width: 340px; margin-inline: auto; }
   .sun-status { text-align: center; }
   .air-parts { grid-template-columns: 1fr 1fr; gap: 6px 24px; }

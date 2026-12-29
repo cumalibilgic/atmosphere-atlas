@@ -1,8 +1,9 @@
 import { fetchAirQuality } from '../api/airQuality.js';
 import { isAbort } from '../api/http.js';
+import { fetchLayer } from '../api/gfs.js';
 import { fetchBrief, fetchWeather, lastKnownWeather, WEATHER_TTL } from '../api/weather.js';
 import { CITY_POOL } from '../data/cities.js';
-import { DEFAULT_PREFS, MAX_FAVORITES, writeJson } from '../state/storage.js';
+import { DEFAULT_PREFS, MAX_FAVORITES, MAX_HISTORY, writeJson } from '../state/storage.js';
 import { sameCity, sanitizeCity } from '../utils/city.js';
 import { describeWeather, isWet } from '../utils/weatherCodes.js';
 
@@ -20,6 +21,7 @@ export const CATEGORIES = {
 export function createActions(store, notify) {
   let cityRequest = null;
   let discoverRequest = null;
+  let layerRequest = null;
   let storageWarned = false;
   let lastAttempt = 0;
 
@@ -68,8 +70,37 @@ export function createActions(store, notify) {
         return;
       }
       store.set({ ...patch, weather: null, air: null, airStatus: 'loading', weatherStatus: 'loading', previewTime: null, selectedDay: null });
-      if (city.kind !== 'me') persist('last-city', city);
+      if (city.kind !== 'me') {
+        persist('last-city', city);
+        actions.remember(city);
+      }
       return load(city);
+    },
+    /** Newest first, each place once. The browser location never gets here. */
+    remember(city) {
+      const history = [city, ...store.get().history.filter((c) => !sameCity(c, city))].slice(0, MAX_HISTORY);
+      store.set({ history });
+      persist('history', history);
+    },
+    clearHistory() {
+      store.set({ history: [] });
+      persist('history', []);
+      notify('history.cleared');
+    },
+
+    /** Shows one global field on the globe; the same name again, or null, turns it off. */
+    async setLayer(name) {
+      layerRequest?.abort();
+      const { layer } = store.get();
+      if (!name || (layer?.name === name && layer.status !== 'error')) return store.set({ layer: null });
+      const request = (layerRequest = new AbortController());
+      store.set({ layer: { name, status: 'loading', field: layer?.field ?? null } });
+      try {
+        const field = await fetchLayer(name, { signal: request.signal });
+        if (!request.signal.aborted) store.set({ layer: { name, status: 'ready', field } });
+      } catch (e) {
+        if (!isAbort(e) && !request.signal.aborted) store.set({ layer: { name, status: 'error', error: e.code ?? 'network', field: null } });
+      }
     },
     refresh: ({ silent = false } = {}) => load(store.get().city, { force: true, announce: !silent }),
     refreshIfOld() {
@@ -139,6 +170,7 @@ export function createActions(store, notify) {
       if (!city) return;
       if (compare.some((c) => sameCity(c, city))) return notify('compare.duplicate', { city });
       if (compare.length >= MAX_COMPARE) return notify('compare.full');
+      if (store.get().view !== 'compare') notify('compare.added', { city }, { labelKey: 'nav.compare', run: () => actions.setView('compare') });
       return actions.setCompare([...compare, city]);
     },
     removeCompare: (city) => actions.setCompare(store.get().compare.filter((c) => !sameCity(c, city))),
@@ -209,14 +241,14 @@ export function createActions(store, notify) {
     },
 
     clearStored() {
-      ['prefs', 'favorites', 'compare', 'last-city', 'last-weather', 'motion-note'].forEach((k) => {
+      ['prefs', 'favorites', 'compare', 'history', 'last-city', 'last-weather', 'motion-note'].forEach((k) => {
         try {
           localStorage.removeItem(`atmosphere-atlas:${k}`);
         } catch {
           /* storage is blocked, nothing to clear */
         }
       });
-      store.set({ favorites: [], favoriteData: {}, compare: [], compareData: {}, prefs: { ...DEFAULT_PREFS, lang: store.get().prefs.lang } });
+      store.set({ favorites: [], history: [], favoriteData: {}, compare: [], compareData: {}, prefs: { ...DEFAULT_PREFS, lang: store.get().prefs.lang } });
       notify('about.cleared');
     }
   };

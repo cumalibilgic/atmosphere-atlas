@@ -11,7 +11,17 @@ export function createFavorites(root, { store, actions }) {
   const empty = el('div', { class: 'fav-empty' }, icon('star'), el('strong', { 'data-i18n': 'fav.empty', text: t('fav.empty') }), el('p', { 'data-i18n': 'fav.emptyHint', text: t('fav.emptyHint') }));
   const errorText = el('span');
   const error = el('p', { class: 'fav-error', role: 'status', hidden: true }, errorText, ' ', el('button', { type: 'button', class: 'link', 'data-i18n': 'common.retry', text: t('common.retry'), onclick: () => actions.loadFavorites() }));
-  root.append(el('h1', { id: 'favorites-title', 'data-i18n': 'fav.title', text: t('fav.title') }), error, empty, list);
+  const historyList = el('ul', { class: 'history-list' });
+  const historyEmpty = el('p', { class: 'muted', 'data-i18n': 'history.empty', text: t('history.empty') });
+  const historyClear = el('button', { type: 'button', class: 'link', 'data-i18n': 'history.clear', text: t('history.clear'), onclick: () => actions.clearHistory() });
+  const history = el('section', { class: 'history', 'aria-labelledby': 'history-title' }, el('div', { class: 'history-head' }, el('h2', { id: 'history-title', 'data-i18n': 'history.title', text: t('history.title') }), historyClear), historyEmpty, historyList);
+  root.append(el('h1', { id: 'favorites-title', 'data-i18n': 'fav.title', text: t('fav.title') }), error, empty, list, history);
+
+  store.watch(['history', 'prefs'], ({ history: visited, prefs }) => {
+    historyEmpty.hidden = visited.length > 0;
+    historyClear.hidden = !visited.length;
+    replaceKeepingFocus(historyList, ...visited.map((city) => el('li', {}, el('button', { type: 'button', class: 'chip', title: cityRegion(city, prefs.lang), text: cityLabel(city, prefs.lang), onclick: () => actions.selectCity(city, { view: 'explore' }) }))));
+  });
 
   store.watch(['favorites', 'favoriteData', 'favoriteStatus', 'prefs', 'minute', 'view'], (s) => {
     if (s.view !== 'favorites') return;

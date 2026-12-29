@@ -6,10 +6,11 @@ import { t } from '../utils/translations.js';
 import { formatPercent, formatTemp, formatWind } from '../utils/units.js';
 import { describeWeather } from '../utils/weatherCodes.js';
 import { smoothPath } from './chart.js';
-import { icon, weatherIcon } from './icons.js';
+import { weatherIcon } from './icons.js';
+import { createStory } from './story.js';
 
-const H = 74; // height of the curve area in CSS pixels
-const PAD = [24, 8];
+const H = 96; // height of the curve area in CSS pixels
+const PAD = [26, 26]; // room for the numbers above and the rain bars below the curve
 
 /** Hourly forecast: one button per hour with a temperature curve drawn behind them. */
 export function createTimeline(root, { store, actions }) {
@@ -20,7 +21,9 @@ export function createTimeline(root, { store, actions }) {
   const scroller = el('div', { class: 'tl-scroll', tabindex: '-1' }, track);
   const tip = el('div', { class: 'tl-tip', 'aria-hidden': 'true', hidden: true });
   const empty = el('p', { class: 'tl-empty', hidden: true });
-  root.append(el('div', { class: 'tl-head' }, el('h2', { id: 'timeline-title', 'data-i18n': 'timeline.title', text: t('timeline.title') }), subtitle, back), scroller, tip, empty);
+  const story = el('div', { class: 'story' });
+  createStory(story, { store });
+  root.append(story, el('div', { class: 'tl-head' }, el('h2', { id: 'timeline-title', 'data-i18n': 'timeline.title', text: t('timeline.title') }), subtitle, back), scroller, tip, empty);
 
   let hours = [];
   let cells = [];
@@ -39,7 +42,7 @@ export function createTimeline(root, { store, actions }) {
     svg.setAttribute('viewBox', `0 0 ${step * hours.length} ${H}`);
     const stops = hours.map((h, i) => svgEl('stop', { offset: (i + 0.5) / hours.length, 'stop-color': tempColor(h.temp) }));
     const line = smoothPath(points);
-    const grid = [0.33, 0.66, 1].map((f) => svgEl('path', { class: 'tl-grid', d: `M0 ${(H - 0.5) * f}H${step * hours.length}` }));
+    const grid = [svgEl('path', { class: 'tl-grid', d: `M0 ${H - 0.5}H${step * hours.length}` })];
     const curve = svgEl('path', { d: line, class: `tl-line${animateIn ? ' draw' : ''}`, stroke: 'url(#tl-stroke)', pathLength: 1 });
     svg.replaceChildren(
       svgEl('defs', {},
@@ -68,13 +71,20 @@ export function createTimeline(root, { store, actions }) {
 
   function build(s) {
     const { prefs } = s;
+    const temps = hours.map((h) => h.temp);
+    const marks = new Set([temps.indexOf(Math.min(...temps)), temps.indexOf(Math.max(...temps))]);
+    let lastIcon = '';
     cells = hours.map((h, i) => {
       const look = describeWeather(h.code, h.isDay ?? true);
       const temp = formatTemp(h.temp, prefs);
+      // An icon appears where the weather changes, so a steady day is not 24 identical clouds.
+      const changed = look.icon !== lastIcon;
+      lastIcon = look.icon;
+      const pop = h.pop ?? 0;
       const newDay = i > 0 && dayKey(h.time) !== dayKey(hours[i - 1].time);
       return el('button', {
         type: 'button',
-        class: `tl-hour${newDay ? ' new-day' : ''}`,
+        class: ['tl-hour', newDay && 'new-day', h.isDay === false && 'is-night', i % 2 && !marks.has(i) && 'minor', marks.has(i) && 'is-peak'].filter(Boolean).join(' '),
         'data-i': i,
         'aria-pressed': 'false',
         'aria-label': t('timeline.hour', { time: `${formatWeekday(h.time, prefs.lang)} ${formatTime(h.time, prefs)}`, temp, condition: t(`wx.${look.key}`), pop: formatPercent(h.pop, prefs.lang) }),
@@ -83,9 +93,9 @@ export function createTimeline(root, { store, actions }) {
         onfocus: () => showTip(i)
       },
       el('span', { class: 'tl-time', text: !s.selectedDay && i === 0 ? t('panel.now') : newDay ? formatWeekday(h.time, prefs.lang, 'short') : formatTime(h.time, prefs).replace(':00', prefs.hour12 ? '' : ':00') }),
-      el('span', { class: 'tl-icon' }, weatherIcon(look.icon)),
-      el('span', { class: 'tl-curve' }, el('span', { class: 'tl-temp', text: temp })),
-      el('span', { class: `tl-pop${h.pop >= 20 ? ' wet' : ''}` }, icon('drop'), el('span', { text: formatPercent(h.pop, prefs.lang) })));
+      el('span', { class: 'tl-icon' }, changed ? weatherIcon(look.icon) : null),
+      el('span', { class: 'tl-curve' }, el('span', { class: 'tl-temp', text: temp }), el('i', { class: 'tl-rain', style: `--pop:${pop / 100}` })),
+      el('span', { class: 'tl-pop', text: pop >= 20 ? formatPercent(h.pop, prefs.lang) : '' }));
     });
     track.style.setProperty('--n', hours.length);
     track.replaceChildren(svg, ...cells);

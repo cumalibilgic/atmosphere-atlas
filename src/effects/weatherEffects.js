@@ -1,4 +1,5 @@
 import { addTask } from '../app/ticker.js';
+import { windSlant } from './sceneParams.js';
 import { cloudLayer, fogLayer, lightningLayer, moonLayer, moteLayer, rainLayer, snowLayer, starLayer, sunLayer } from './particles.js';
 
 const FADE_MS = 900;
@@ -34,7 +35,10 @@ function buildScene({ look, slant, sunProgress, density }) {
   }
 }
 
-/** Owns the weather canvas: sizing, cross-fades and pausing when it cannot be seen. */
+/**
+ * 2D canvas version of the weather window, used when the WebGL one (cinema.js) is unavailable.
+ * Owns sizing, cross-fades and pausing when it cannot be seen.
+ */
 export function createWeatherEffects(canvas, { lowPower = false } = {}) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return { set() {}, setMotion() {}, destroy() {} };
@@ -128,9 +132,7 @@ export function createWeatherEffects(canvas, { lowPower = false } = {}) {
   return {
     /** @param {{look: object, wind: number|null, windDir: number|null, sunProgress: number}} conditions */
     set({ look, wind, windDir, sunProgress }) {
-      // Wind blows *from* windDir; its east-west part tilts rain and snow on screen.
-      const toEast = -Math.sin(((windDir ?? 270) * Math.PI) / 180);
-      const slant = Math.max(-0.65, Math.min(0.65, (toEast * (wind ?? 0)) / 55));
+      const slant = windSlant(wind, windDir); // tilts rain and snow on screen
       const next = [look.mood, look.intensity, slant.toFixed(1), sunProgress.toFixed(1)].join('|');
       if (next === signature) return;
       signature = next;

@@ -60,6 +60,7 @@ export function createTelemetry(root, { store }) {
     root.append(el('div', {}, el('dt', { 'data-i18n': key, text: t(key) }), dd));
     return dd;
   };
+  const place = row('tele.place');
   const utc = row('tele.utc');
   const over = row('tele.sunOver');
   const height = row('tele.sunHeight');
@@ -69,6 +70,7 @@ export function createTelemetry(root, { store }) {
     setText(utc, new Date(now).toISOString().slice(11, 19));
     setText(over, formatCoords(subsolarPoint(now), prefs.lang, 1));
     if (!city) return;
+    setText(place, formatCoords(city, prefs.lang));
     const e = solarElevation(city.latitude, city.longitude, now);
     setText(height, `${formatNumber(e, 0, prefs.lang)}°, ${t(`phase.${lightPhase(e)}`)}`);
   };

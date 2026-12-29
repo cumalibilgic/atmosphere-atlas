@@ -10,20 +10,24 @@
 
 ## Features
 
-- **Real-time 3D Earth**: day and night surfaces, city lights only on the night side, terrain shading, ocean glint and a physically inspired atmospheric halo. The terminator is computed from the sun's position at the current UTC time.
+- **Real-time 3D Earth**: day and night surfaces, city lights only on the night side, terrain shading, ocean glint and a thin scattering atmosphere that reddens along the terminator. The terminator is computed from the sun's position at the current UTC time.
 - **Live weather anywhere**: search any city, click any point on the globe, or use your location.
-- **Weather mood**: sun, cloud, rain, snow, fog and thunderstorm scenes, each with separate day and night versions, drive the panel, the accent colors and the optional sound.
+- **Cinematic camera**: every city change is one continuous flight that rises, turns the short way round and descends. Dragging or zooming takes over at any moment without a jump.
+- **Weather Cinema**: sun, cloud, rain on glass, layered snow, drifting fog, thunderstorm and moonlit night, drawn by one shader. Cloud cover, precipitation, wind, time of day and the real moon phase set the scene.
+- **Weather Story**: a few sentences about the coming hours in Turkish or English, built only from the hourly forecast and worded as a forecast.
+- **Global layers**: temperature, wind, cloud cover and precipitation from the complete NOAA GFS model grid, with a legend that names the model run and the time it is valid for.
 - **Atmosphere Timeline**: 24 hours with a temperature curve. Select an hour to preview the whole interface at that time, clearly labelled as a forecast.
 - **7-Day Forecast** on a shared temperature scale; select a day to open its hours.
 - **Sun Path** with sunrise, sunset and daylight length, including polar day and polar night.
 - **European AQI** with PM2.5, PM10, O₃ and NO₂.
 - **City Comparison Lab**: up to three cities side by side, linked on the globe, with 24-hour curves aligned to the same moment.
 - **Discover Earth**: finds cold, warm, rainy, windy or night-time cities among 24 sample cities using their current weather.
+- **Surprise me** and an **exploration history** of the last 12 places, kept only in the browser.
 - Favorites, °C/°F, km/h, mph, m/s, 12/24-hour clock, Turkish and English, ambient sound synthesised in the browser.
 
-| Forecast preview | Comparison | Phone |
-| --- | --- | --- |
-| ![Forecast preview of a future hour](docs/screenshot-preview.png) | ![Three cities compared](docs/screenshot-compare.png) | ![Phone layout](docs/screenshot-mobile.png) |
+| Global wind layer | Forecast preview | Comparison | Phone |
+| --- | --- | --- | --- |
+| ![Wind lines over the globe with a legend](docs/screenshot-wind.png) | ![Forecast preview of a future hour](docs/screenshot-preview.png) | ![Three cities compared](docs/screenshot-compare.png) | ![Phone layout](docs/screenshot-mobile.png) |
 
 ## Tech stack
 
@@ -41,7 +45,7 @@ npm run build     # production build in dist/
 npm run preview   # serve the production build locally
 ```
 
-Add `?renderer=2d` to the URL to force the 2D map used when WebGL is unavailable.
+Add `?renderer=2d` to the URL to force the 2D map and the 2D sky used when WebGL is unavailable.
 
 ## Deploy to GitHub Pages
 
@@ -57,21 +61,23 @@ The build uses relative asset paths and hash routes, so it works under `/<reposi
 - `app/actions.js` is the only place that loads data or writes to storage.
 - `app/selectors.js` decides whether the interface shows "now" or a forecast hour, so the two never mix.
 - `globe/globeScene.js` (3D) and `globe/flatMap.js` (2D) expose the same methods and are interchangeable.
+- `globe/cameraRig.js` owns every camera move; `effects/sceneParams.js` turns weather values into shader parameters. Both are free of WebGL and unit tested.
+- `api/gfs.js` reads NOAA's `.idx` file and requests only the bytes of one field (roughly 170 to 280 KB each; wind needs two). `api/grib2.js` decodes them in the browser. Nothing is downloaded until a layer is switched on.
 - API times are treated as wall-clock time of the selected city, never of the browser.
-- The 3D code is a separate chunk that loads after the interface. Render resolution and particle count drop automatically on slow devices, and rendering pauses in hidden tabs.
+- The 3D code is a separate chunk that loads after the interface. Render resolution drops automatically on slow devices, the weather scene is capped at 30 frames per second, and drawing stops in hidden tabs, off screen and, with reduced motion, whenever nothing changes.
 
 ```text
 src/
   main.js        start-up and wiring
-  api/           Open-Meteo clients, retry and backoff, normalizing
+  api/           Open-Meteo clients, NOAA GFS and GRIB2 reader, retry and backoff, normalizing
   app/           actions, selectors, animation loop
-  components/    search, weather panel, timeline, forecast, comparison, ...
+  components/    search, weather panel, story, layers, timeline, forecast, comparison, ...
   data/          verified sample cities
-  effects/       weather canvas and ambient sound
-  globe/         3D scene, shaders, markers, controls, 2D fallback
+  effects/       weather shader, 2D fallback and ambient sound
+  globe/         3D scene, shaders, camera, wind lines, layer colours, markers, controls, 2D fallback
   state/         store, storage, hash routes
   styles/        tokens, base, layout, components, effects, responsive
-  utils/         units, time, solar position, weather codes, translations
+  utils/         units, time, solar position, weather codes, story, translations
 scripts/         texture preparation (Python, optional)
 tests/           unit tests
 ```
@@ -81,6 +87,7 @@ tests/           unit tests
 | What | Source | License |
 | --- | --- | --- |
 | Weather, air quality, geocoding | [Open-Meteo](https://open-meteo.com/) ([terms](https://open-meteo.com/en/terms)) | CC BY 4.0 data, free API for non-commercial use |
+| Global layers | [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) 0.5°, from NOAA's public archive on AWS | US government work, public domain |
 | Air quality model | [CAMS](https://atmosphere.copernicus.eu/), via Open-Meteo | see Open-Meteo |
 | Place names | [GeoNames](https://www.geonames.org/), via Open-Meteo | CC BY 4.0 |
 | Earth surface and night lights | NASA Blue Marble and Black Marble | [details](public/textures/README.md) |
@@ -92,7 +99,7 @@ Values come from numerical weather models. They are not ground station measureme
 
 ## Privacy
 
-There are no accounts, cookies or trackers. The coordinates of the selected place are sent to Open-Meteo. **Use my location** asks for permission only when pressed; those coordinates are sent for the same purpose but are not stored or written to the URL. Preferences, favorites and recent weather stay in the browser's LocalStorage and can be deleted from the "Data and privacy" dialog.
+There are no accounts, cookies or trackers. The coordinates of the selected place are sent to Open-Meteo. Switching on a global layer downloads a file from NOAA's archive on AWS; no place is sent. **Use my location** asks for permission only when pressed; those coordinates are sent for the same purpose but are not stored or written to the URL. Preferences, favorites, exploration history and recent weather stay in the browser's LocalStorage and can be deleted from the "Data and privacy" dialog.
 
 ## Accessibility
 
@@ -102,7 +109,9 @@ There are no accounts, cookies or trackers. The coordinates of the selected plac
 
 ## Known limitations
 
-- The cloud layer on the globe is decorative, not satellite imagery.
+- The clouds shown by default are decorative, not satellite imagery. They disappear while a global layer is on.
+- Global layers are a model forecast for the nearest three-hour step, not live measurements or radar. They come from another model than the city panel, so the two can differ.
+- The wind lines show one moment of the 10 m wind; their movement is an illustration of direction and speed.
 - Points picked on the globe show coordinates, because no reverse geocoding service is used.
 - Discover Earth looks at 24 sample cities, not at the whole world.
 - Sun Path shows elapsed daylight, not exact solar azimuth.

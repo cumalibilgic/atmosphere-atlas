@@ -4,7 +4,7 @@
 html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 body {
   color: var(--text);
-  background: radial-gradient(120% 90% at 30% 40%, #0a1430 0%, var(--bg) 62%) fixed;
+  background: radial-gradient(90% 80% at 32% 42%, #071022 0%, var(--bg) 70%) fixed;
   font: 400 15px/1.45 var(--font);
   font-variant-numeric: tabular-nums;
   min-width: 320px;

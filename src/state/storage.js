@@ -54,6 +54,7 @@ export function sanitizePrefs(raw) {
 }
 
 export const MAX_FAVORITES = 24;
+export const MAX_HISTORY = 12;
 export function sanitizeCityList(raw, max = MAX_FAVORITES) {
   if (!Array.isArray(raw)) return [];
   const seen = new Set();
