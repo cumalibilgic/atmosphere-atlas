@@ -1,12 +1,13 @@
-/* ---------- weather window: the atmosphere bleeds out of the panel into space ---------- */
-.sky { position: absolute; z-index: -1; inset: calc(var(--bar) * -1) 0 -84px -120px; pointer-events: none; background: linear-gradient(176deg, var(--sky-1), var(--sky-2) 52%, var(--sky-3)); mask-image: linear-gradient(90deg, transparent, #000 170px), linear-gradient(#000 64%, transparent); mask-composite: intersect; }
-.sky canvas { width: 100%; height: 100%; display: block; }
-.hero > #hero { text-shadow: 0 1px 14px rgb(4 9 24 / 0.45); }
+/* ---------- weather window: a pane of sky that dissolves into space on its left ---------- */
+.sky { position: fixed; z-index: 1; inset: 0 0 0 auto; width: calc(var(--panel) + 150px); pointer-events: none; background: linear-gradient(176deg, var(--sky-1), var(--sky-2) 34%, var(--sky-3) 58%, var(--bg)); mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.5) 90px, #000 210px); }
+.sky canvas { width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.9s ease; }
+.sky canvas.is-on { opacity: 1; }
+.hero > #hero { text-shadow: 0 1px 18px rgb(3 7 18 / 0.5); }
 
 /* ---------- globe ---------- */
 #globe { opacity: 0; transition: opacity 1s ease; }
 .globe-ready #globe { opacity: 1; }
-.globe-ghost { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 34% 30%, #16325c, #0a1732 46%, #050b1a 74%); box-shadow: 0 0 60px rgb(66 140 230 / 0.28), inset 0 0 40px rgb(86 184 255 / 0.2); transition: opacity 0.9s ease; animation: breathe 2.6s ease-in-out infinite alternate; }
+.globe-ghost { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 34% 30%, #16325c, #0a1732 46%, #050b1a 74%); box-shadow: inset 0 0 40px rgb(86 184 255 / 0.12); transition: opacity 0.9s ease; animation: breathe 2.6s ease-in-out infinite alternate; }
 .globe-ready .globe-ghost { opacity: 0; animation: none; }
 
 .marker { position: relative; width: 28px; height: 28px; display: grid; place-items: center; pointer-events: auto; transition: opacity 0.3s; }
@@ -17,14 +18,20 @@
 .marker:hover .marker-label, .marker:focus-visible .marker-label { opacity: 1; }
 .marker:hover .marker-dot { transform: scale(1.7); opacity: 1; }
 .marker:not([data-role='dot']) { z-index: 2; }
-.marker:not([data-role='dot']) .marker-dot { width: 11px; height: 11px; opacity: 1; background: #fff; border: 3px solid var(--marker); box-shadow: 0 0 14px var(--marker); }
-.marker:not([data-role='dot']) .marker-label { opacity: 1; font-weight: 600; font-size: 14px; }
-.marker[data-role='selected'] .marker-label { left: calc(100% - 2px); bottom: auto; top: 50%; transform: translateY(-50%); }
+/* Selected place: a reticle that frames the spot instead of covering it. */
+.marker:not([data-role='dot']) .marker-dot { width: 8px; height: 8px; opacity: 1; background: #fff; box-shadow: 0 0 0 2px rgb(3 6 14 / 0.55), 0 0 0 3.5px var(--marker); }
+.marker[data-role='selected']::before { content: ''; position: absolute; inset: 0; margin: auto; width: 34px; height: 34px; left: -3px; border-radius: 50%; border: 1px solid var(--marker); mask-image: conic-gradient(#000 0 14%, transparent 0 36%, #000 0 64%, transparent 0 86%, #000 0); opacity: 0.9; animation: reticle 0.9s 0.2s var(--ease) backwards; }
+.marker:not([data-role='dot']) .marker-label { opacity: 1; font-weight: 600; font-size: 14px; background: none; text-shadow: 0 0 5px var(--bg), 0 0 10px var(--bg), 0 1px 2px var(--bg); }
+.marker-label b { font-weight: inherit; display: block; }
+.marker-label small { display: block; font-size: 12px; font-weight: 450; color: #c9d5ea; }
+.marker-label small:empty { display: none; }
+.marker[data-role='selected'] .marker-label { left: calc(100% + 4px); bottom: auto; top: 50%; transform: translateY(-50%); line-height: 1.25; text-align: left; }
 
 .flat-map { position: absolute; inset: var(--bar) 0 220px; display: grid; grid-template-columns: 100%; align-content: center; gap: 12px; overflow: hidden; width: calc(100vw - var(--panel)); padding: 60px 90px 100px 28px; }
 .flat-plane { position: relative; width: 100%; aspect-ratio: 2; cursor: crosshair; border-radius: 4px; transition: transform 0.8s var(--ease); }
 .flat-plane img, .flat-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
 .flat-shade { pointer-events: none; }
+.flat-data { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .flat-markers { position: absolute; inset: 0; pointer-events: none; }
 .flat-markers .marker { position: absolute; margin: -14px; transform: scale(var(--inv, 1)); }
 .flat-note { font-size: 13px; color: var(--muted); max-width: 640px; padding-left: 210px; /* clears the telemetry readout */ }
@@ -37,7 +44,7 @@
 .wi-back { opacity: 0.55; }
 .wi-fall { stroke: #7fcaf7; }
 .wi-snow .wi-fall { stroke: #dcecff; }
-.hero-art .wi { stroke-width: 1.4; }
+.hero-art .wi { stroke-width: 2; }
 .hero-art .wi-rays { transform-origin: 24px 24px; animation: spin 40s linear infinite; }
 .hero-art .wi-cloud { animation: drift 7s ease-in-out infinite alternate; }
 .hero-art .wi-back { animation: drift 9s ease-in-out infinite alternate-reverse; }
@@ -51,12 +58,13 @@
 .hero-art .wi-spark.late { animation-delay: -1.7s; }
 
 /* ---------- loading ---------- */
-.is-loading :is(.city-region:empty, .clock, .condition, .feels, .temp-value, .fresh, .metric-value, .metric-note, .sun-status, .sun-facts dd, .air-value, .air-level, .air-parts dd):empty::before, .bone { content: ''; display: inline-block; width: 5ch; height: 0.72em; border-radius: 6px; background: rgb(190 210 245 / 0.17); animation: pulse 1.2s ease-in-out infinite alternate; }
+.is-loading :is(.city-region:empty, .clock, .story-lead, .story-rest, .condition, .feels, .temp-value, .fresh, .metric-value, .metric-note, .sun-status, .sun-facts dd, .air-value, .air-level, .air-parts dd):empty::before, .bone { content: ''; display: inline-block; width: 5ch; height: 0.72em; border-radius: 6px; background: rgb(190 210 245 / 0.17); animation: pulse 1.2s ease-in-out infinite alternate; }
 .is-loading .temp-value:empty::before { width: 1.5ch; height: 0.62em; border-radius: 18px; }
 .is-loading :is(.condition, .fresh, .sun-status):empty::before { width: 14ch; }
+.is-loading :is(.story-lead, .story-rest):empty::before { width: min(44ch, 80%); }
 .is-loading .air-value:empty::before { width: 1.4ch; }
 .is-loading .tl-track:not(:has(button)), .week-skeleton { background: linear-gradient(90deg, rgb(163 190 235 / 0.04), rgb(163 190 235 / 0.11), rgb(163 190 235 / 0.04)); border-radius: 14px; animation: pulse 1.2s ease-in-out infinite alternate; }
-.refresh.is-busy .icon, #locate.is-busy .icon { animation: spin 1.1s linear infinite; }
+.refresh.is-busy .icon, #locate.is-busy .icon, .surprise.is-busy .icon { animation: spin 1.1s linear infinite; }
 .fav.pop .icon { animation: pop 0.55s var(--ease); }
 
 /* ---------- opening sequence, finished within 1.9 s ---------- */
@@ -67,6 +75,7 @@
 .intro .globe-ghost { animation: arrive 1s var(--ease) backwards; }
 .intro .topbar { animation: fade 0.7s 0.15s ease backwards; }
 .intro .stage-ui { animation: fade 0.7s 0.7s ease backwards; }
+.intro .sky { animation: fade 1.4s 0.3s ease backwards; }
 .intro .hero, .intro .lab, .intro .saved { animation: from-right 0.8s 0.45s var(--ease) backwards; }
 .intro .details { animation: from-right 0.8s 0.65s var(--ease) backwards; }
 .intro .timeline, .intro .lab-chart { animation: rise-far 0.8s 0.95s var(--ease) backwards; }
@@ -80,6 +89,7 @@
 @keyframes pulse { to { opacity: 0.45; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes hunt { from { transform: translate(-1px, 1px) rotate(-8deg); } to { transform: translate(2px, -1px) rotate(8deg); } }
+@keyframes reticle { from { opacity: 0; scale: 2.2; rotate: -60deg; } }
 @keyframes pop { 40% { transform: scale(1.5) rotate(18deg); } }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes drift { from { transform: translateX(-1.6px); } to { transform: translateX(1.8px); } }
