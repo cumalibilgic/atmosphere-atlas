@@ -1,125 +1,169 @@
+<div align="center">
+
+<img src="public/favicon.svg" width="88" height="88" alt="Atmosphere Atlas logo: a planet inside an orbit">
+
 # Atmosphere Atlas
 
-**Explore the Weather of Earth.** A live weather atlas built around an interactive 3D planet: pick any place and the globe flies there, while the panel turns into a window on that city's sky.
+**Explore the Weather of Earth**
 
-[Türkçe README](README.tr.md)
+A cinematic 3D weather atlas that runs in the browser. Pick any place on the planet, fly there in one continuous move and watch its real weather take over the scene.
 
-![Main screen with the 3D globe, the weather panel and the hourly timeline](docs/screenshot-explore.png)
+[![CI](https://github.com/cumalibilgic/atmosphere-atlas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cumalibilgic/atmosphere-atlas/actions/workflows/ci.yml)
+[![Deploy to GitHub Pages](https://github.com/cumalibilgic/atmosphere-atlas/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/cumalibilgic/atmosphere-atlas/actions/workflows/deploy.yml)
+[![Version](https://img.shields.io/github/package-json/v/cumalibilgic/atmosphere-atlas?label=version&color=4a93e6)](package.json)
+[![License: MIT](https://img.shields.io/github/license/cumalibilgic/atmosphere-atlas?color=4a93e6)](LICENSE)
 
-**Live demo:** <https://cumalibilgic.github.io/atmosphere-atlas/>
+**[Open the live demo](https://cumalibilgic.github.io/atmosphere-atlas/)** · [Türkçe](README.tr.md)
 
-## Features
+</div>
 
-- **Real-time 3D Earth**: day and night surfaces, city lights only on the night side, terrain shading, ocean glint and a thin scattering atmosphere that reddens along the terminator. The terminator is computed from the sun's position at the current UTC time.
-- **Live weather anywhere**: search any city, click any point on the globe, or use your location.
-- **Cinematic camera**: every city change is one continuous flight that rises, turns the short way round and descends. Dragging or zooming takes over at any moment without a jump.
-- **Weather Cinema**: sun, cloud, rain on glass, layered snow, drifting fog, thunderstorm and moonlit night, drawn by one shader. Cloud cover, precipitation, wind, time of day and the real moon phase set the scene.
-- **Weather Story**: a few sentences about the coming hours in Turkish or English, built only from the hourly forecast and worded as a forecast.
-- **Global layers**: temperature, wind, cloud cover and precipitation from the complete NOAA GFS model grid, with a legend that names the model run and the time it is valid for.
-- **Atmosphere Timeline**: 24 hours with a temperature curve. Select an hour to preview the whole interface at that time, clearly labelled as a forecast.
-- **7-Day Forecast** on a shared temperature scale; select a day to open its hours.
-- **Sun Path** with sunrise, sunset and daylight length, including polar day and polar night.
-- **European AQI** with PM2.5, PM10, O₃ and NO₂.
-- **City Comparison Lab**: up to three cities side by side, linked on the globe, with 24-hour curves aligned to the same moment.
-- **Discover Earth**: finds cold, warm, rainy, windy or night-time cities among 24 sample cities using their current weather.
-- **Surprise me** and an **exploration history** of the last 12 places, kept only in the browser.
-- Favorites, °C/°F, km/h, mph, m/s, 12/24-hour clock, Turkish and English, ambient sound synthesised in the browser.
+![Atmosphere Atlas showing the sunlit Earth, a clear sky over New York and the forecast for the next 24 hours](docs/screenshot-explore.webp)
 
-| Global wind layer | Forecast preview | Comparison | Phone |
-| --- | --- | --- | --- |
-| ![Wind lines over the globe with a legend](docs/screenshot-wind.png) | ![Forecast preview of a future hour](docs/screenshot-preview.png) | ![Three cities compared](docs/screenshot-compare.png) | ![Phone layout](docs/screenshot-mobile.png) |
+## Live Demo
 
-## Tech stack
+**<https://cumalibilgic.github.io/atmosphere-atlas/>** needs no account and no API key.
 
-HTML, CSS and JavaScript modules, [Three.js](https://threejs.org/), [Globe.gl](https://globe.gl/), [Vite](https://vite.dev/) and [Vitest](https://vitest.dev/). No UI framework, backend, database or API key.
+[![A 24 second tour: search Istanbul, fly there, continue to Tokyo, switch on the wind layer and compare both cities](docs/demo.webp)](docs/demo.mp4)
 
-## Getting started
+<sub>Recorded in the running app with live data. <a href="docs/demo.mp4">Watch it as a sharper MP4</a>.</sub>
+
+## Key Features
+
+- **The whole planet**: search a city, click any point on the globe or use your location.
+- **Live conditions**: temperature, wind, humidity, pressure, UV index, sun path and European air quality.
+- **24 hours and 7 days**: select an hour and the whole interface previews that moment, clearly marked as a forecast.
+- **City Comparison Lab**: up to three cities side by side, with temperature curves aligned to the same moment.
+- **Exploration**: Discover Earth, Surprise me, favorites and a history of the last 12 places.
+- **Your way**: Turkish and English, °C and °F, km/h, mph and m/s, 12 and 24-hour clock, optional ambient sound.
+
+## Cinematic Earth
+
+Day, night and terminator follow the real position of the sun in UTC. City lights appear only on the dark side, and a thin atmosphere scatters blue at the limb and amber along the edge of night.
+
+The camera makes every trip one move: it rises, turns the short way round and descends. Choosing another city in mid-flight bends the path instead of cutting it, and dragging hands control back at once.
+
+## Weather Cinema
+
+![Snow falling behind the weather panel for Québec](docs/screenshot-weather.webp)
+
+One shader draws sun, cloud, rain on glass, layered snow, drifting fog, distant lightning and moonlit nights. The forecast drives it: cloud cover, precipitation, wind, time of day and the current moon phase. Brightness is limited wherever text stands, so the numbers stay readable in full sun and heavy snow.
+
+## Global Weather Layers
+
+![Wind speed and streamlines over the Atlantic with a legend](docs/screenshot-wind.webp)
+
+Temperature, wind, cloud cover and precipitation come from the complete 0.5° grid of the **NOAA GFS** model, not from a handful of cities stretched over a map. The browser requests only the bytes of one field (roughly 170 to 280 KB, two fields for wind) and decodes the GRIB2 data itself. The legend always names the model run and the time shown.
+
+## Weather Story
+
+> In Québec, snow is expected this afternoon. In the evening, the rain or snow is expected to ease. The chance of precipitation peaks around 14:00 at 98%.
+
+A few sentences describe the hours ahead in English or Turkish. They are built by fixed rules from the hourly forecast, without a language model, and are always worded as a forecast.
+
+## Screenshots
+
+### City comparison
+
+![Istanbul, Tokyo and London compared in a table and on one chart](docs/screenshot-compare.webp)
+
+### Mobile
+
+| First screen | Global layers |
+| :---: | :---: |
+| <img src="docs/screenshot-mobile.webp" width="360" alt="Phone view with search, compact globe, city, temperature and condition"> | <img src="docs/screenshot-mobile-layers.webp" width="360" alt="Phone view with the open layer menu and its legend"> |
+
+## Architecture
+
+- **One store, one direction.** `state/store.js` holds the state, `app/actions.js` is the only place that loads data or writes to storage, and components subscribe to the keys they need.
+- **Two interchangeable planets.** `globe/globeScene.js` (WebGL) and `globe/flatMap.js` (2D) expose the same methods.
+- **Logic without WebGL.** Camera, scene parameters, story and GRIB2 reader are plain modules with unit tests.
+- **Honest time.** API times stay wall-clock time of the selected city, never of the browser.
+- **Light by default.** The 3D code loads after the interface. Resolution drops on slow devices, and drawing stops in hidden tabs, off screen and, with reduced motion, when nothing changes.
+
+```text
+src/
+  api/           Open-Meteo clients, NOAA GFS and GRIB2 reader, retry and backoff
+  app/           actions, selectors, animation loop
+  components/    search, weather panel, story, layers, timeline, comparison, ...
+  data/          sample cities
+  effects/       weather shader, 2D fallback, ambient sound
+  globe/         3D scene, shaders, camera, wind lines, 2D map
+  state/         store, storage, hash routes
+  styles/        tokens, base, layout, components, effects, responsive
+  utils/         units, time, solar position, story, translations
+tests/           unit tests
+scripts/         texture preparation (Python, optional)
+docs/            screenshots, demo, branding, release notes
+```
+
+## Tech Stack
+
+[Three.js](https://threejs.org/) and GLSL, [Globe.gl](https://globe.gl/), [Vite](https://vite.dev/), [Vitest](https://vitest.dev/), and plain JavaScript modules, HTML and CSS. No UI framework, backend, database or API key.
+
+## Installation
 
 Requires Node.js 22.12 or newer.
 
 ```bash
-npm install
-npm run dev       # development server on http://localhost:5173
-npm test          # unit tests
-npm run build     # production build in dist/
-npm run preview   # serve the production build locally
+git clone https://github.com/cumalibilgic/atmosphere-atlas.git
+cd atmosphere-atlas
+npm ci
+npm run dev       # http://localhost:5173
 ```
 
-Add `?renderer=2d` to the URL to force the 2D map and the 2D sky used when WebGL is unavailable.
+`npm run build` writes the production site to `dist/`, and `npm run preview` serves it locally.
 
-## Deploy to GitHub Pages
+## Testing
 
-1. Create a repository named `atmosphere-atlas` and push this folder to its `main` branch.
-2. On GitHub, open **Settings → Pages** and set **Source** to **GitHub Actions**.
-3. Open the **Actions** tab. If the first run started before step 2 and failed, run **Deploy to GitHub Pages** again.
-
-The build uses relative asset paths and hash routes, so it works under `/<repository>/`, on a root domain, and when a deep link is opened directly.
-
-## Architecture
-
-- `state/store.js` holds one state object. Components subscribe to the keys they need.
-- `app/actions.js` is the only place that loads data or writes to storage.
-- `app/selectors.js` decides whether the interface shows "now" or a forecast hour, so the two never mix.
-- `globe/globeScene.js` (3D) and `globe/flatMap.js` (2D) expose the same methods and are interchangeable.
-- `globe/cameraRig.js` owns every camera move; `effects/sceneParams.js` turns weather values into shader parameters. Both are free of WebGL and unit tested.
-- `api/gfs.js` reads NOAA's `.idx` file and requests only the bytes of one field (roughly 170 to 280 KB each; wind needs two). `api/grib2.js` decodes them in the browser. Nothing is downloaded until a layer is switched on.
-- API times are treated as wall-clock time of the selected city, never of the browser.
-- The 3D code is a separate chunk that loads after the interface. Render resolution drops automatically on slow devices, the weather scene is capped at 30 frames per second, and drawing stops in hidden tabs, off screen and, with reduced motion, whenever nothing changes.
-
-```text
-src/
-  main.js        start-up and wiring
-  api/           Open-Meteo clients, NOAA GFS and GRIB2 reader, retry and backoff, normalizing
-  app/           actions, selectors, animation loop
-  components/    search, weather panel, story, layers, timeline, forecast, comparison, ...
-  data/          verified sample cities
-  effects/       weather shader, 2D fallback and ambient sound
-  globe/         3D scene, shaders, camera, wind lines, layer colours, markers, controls, 2D fallback
-  state/         store, storage, hash routes
-  styles/        tokens, base, layout, components, effects, responsive
-  utils/         units, time, solar position, weather codes, story, translations
-scripts/         texture preparation (Python, optional)
-tests/           unit tests
+```bash
+npm test
 ```
 
-## Data and licenses
+The unit tests cover GRIB2 decoding, layer switching, network failures, camera flights, time zones, the weather story, stored data and the 2D map. [CI](.github/workflows/ci.yml) runs them together with the production build on every pull request.
+
+Add `?renderer=2d` to the URL to see the fallback for browsers without WebGL.
+
+## GitHub Pages Deployment
+
+1. Fork the repository or push it to your own.
+2. Under **Settings → Pages**, set **Source** to **GitHub Actions**.
+3. Push to `main`. The [deploy workflow](.github/workflows/deploy.yml) tests, builds and publishes the site.
+
+Relative asset paths and hash routes let the same build work under `/<repository>/` and on a root domain.
+
+The image for shared links is [docs/branding/social-preview.png](docs/branding/social-preview.png). GitHub does not read it from the repository: upload it once under **Settings → General → Social preview**. [How it is made](docs/branding/README.md).
+
+## Data Sources and Licenses
 
 | What | Source | License |
 | --- | --- | --- |
-| Weather, air quality, geocoding | [Open-Meteo](https://open-meteo.com/) ([terms](https://open-meteo.com/en/terms)) | CC BY 4.0 data, free API for non-commercial use |
-| Global layers | [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) 0.5°, from NOAA's public archive on AWS | US government work, public domain |
-| Air quality model | [CAMS](https://atmosphere.copernicus.eu/), via Open-Meteo | see Open-Meteo |
+| Weather, air quality, geocoding | [Open-Meteo](https://open-meteo.com/) | Data CC BY 4.0, free API for [non-commercial use](https://open-meteo.com/en/terms) |
+| Global layers | [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) on AWS | US government work, public domain |
+| Air quality model | [CAMS](https://atmosphere.copernicus.eu/), via Open-Meteo | See Open-Meteo |
 | Place names | [GeoNames](https://www.geonames.org/), via Open-Meteo | CC BY 4.0 |
-| Earth surface and night lights | NASA Blue Marble and Black Marble | [details](public/textures/README.md) |
-| Cloud layer, icons, logo, sound | Made for this project | MIT |
+| Earth surface and night lights | NASA Blue Marble and Black Marble | [Details](public/textures/README.md) |
 | Archivo typeface | The Archivo Project Authors | [SIL OFL 1.1](public/licenses/Archivo-OFL.txt) |
-| Code | This repository | [MIT](LICENSE) |
-
-Values come from numerical weather models. They are not ground station measurements.
+| Clouds, icons, logo, sound | Made for this project | MIT |
 
 ## Privacy
 
-There are no accounts, cookies or trackers. The coordinates of the selected place are sent to Open-Meteo. Switching on a global layer downloads a file from NOAA's archive on AWS; no place is sent. **Use my location** asks for permission only when pressed; those coordinates are sent for the same purpose but are not stored or written to the URL. Preferences, favorites, exploration history and recent weather stay in the browser's LocalStorage and can be deleted from the "Data and privacy" dialog.
+No accounts, cookies or trackers. The coordinates of the place you select go to Open-Meteo. A global layer downloads a file from NOAA's archive without sending a place. **Use my location** asks only when pressed, and that position is neither stored nor written to the URL. Preferences, favorites, history and recent weather stay in your browser and can be deleted under "Data and privacy".
 
 ## Accessibility
 
-- All core functions work with a keyboard. Search follows the ARIA combobox pattern, and dialogs use the native `<dialog>` element.
-- Globe markers are real buttons, and loading and error states are announced.
-- Animations are off by default when the system asks for reduced motion; visitors can turn them on in settings. There are no fast flashes.
+- Works with a keyboard. Search follows the ARIA combobox pattern, globe markers are real buttons, and loading and errors are announced.
+- Follows the system setting for reduced motion, and visitors can override it. Nothing flashes quickly.
+- Text contrast in the weather panel was measured on rendered pages in sun, snow, fog, rain, storm and at night, against the WCAG AA limits.
 
-## Known limitations
+## Known Limitations
 
-- The clouds shown by default are decorative, not satellite imagery. They disappear while a global layer is on.
-- Global layers are a model forecast for the nearest three-hour step, not live measurements or radar. They come from another model than the city panel, so the two can differ.
-- The wind lines show one moment of the 10 m wind; their movement is an illustration of direction and speed.
-- Points picked on the globe show coordinates, because no reverse geocoding service is used.
+- All values come from weather models, not from stations. City panel and global layers use different models and can differ.
+- Global layers show the nearest three-hour step. They are not radar or live measurements.
+- The wind lines show one moment; their movement illustrates direction and speed.
+- The clouds shown by default are decorative and disappear while a layer is on.
 - Discover Earth looks at 24 sample cities, not at the whole world.
-- Sun Path shows elapsed daylight, not exact solar azimuth.
-- The free Open-Meteo API has request limits and does not allow commercial use.
-- Flags are shown as country codes, because Windows does not render flag emoji.
+- Points picked on the globe are named by their coordinates, because no reverse geocoding service is used.
 
-## Ideas for later
+## License
 
-- Offline support with a service worker
-- Radar or satellite cloud layer from an open source
-- Historical comparison with the Open-Meteo archive API
+[MIT](LICENSE) © Cumali Bilgiç
