@@ -95,6 +95,10 @@
   .layer { height: 44px; }
   .legend { padding: 0; background: none; border: 0; }
   .level { height: 44px; }
+
+  .past-controls { padding-right: 0; flex-wrap: wrap; }
+  .past-readout { order: 3; width: 100%; }
+  .past-shortcuts .chip { height: 44px; }
 }
 
 @media (min-width: 640px) and (max-width: 999px) {

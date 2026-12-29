@@ -342,6 +342,27 @@
 .level-name { margin-top: 8px; font-size: 12px; line-height: 1.35; }
 .level-here { margin: 2px 0 6px; font-size: 13px; font-weight: 540; line-height: 1.35; }
 
+/* ---------- time machine ---------- */
+.past-place { margin: 4px 0 16px; font-size: 17px; color: var(--muted); }
+.past-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.past-pick input { height: 44px; padding: 0 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-strong); font-weight: 540; }
+.past-pick input[aria-invalid='true'] { border-color: var(--danger); }
+.past .fine { margin-top: 8px; }
+.past-problem { color: var(--danger); font-size: 13px; }
+.past-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.past-shortcuts .chip { flex: 1; padding: 0 6px; font-size: 13px; white-space: nowrap; }
+.past .lab-hint:empty { display: none; }
+.past-table { margin-top: 12px; }
+.past-table .row-mean td { font-size: 27px; font-weight: 380; letter-spacing: -0.02em; }
+.past-table .row-delta td { font-weight: 600; }
+.cc-line.is-faint { opacity: 0.22; }
+.past-day { stroke: var(--line-strong); stroke-dasharray: 2 4; }
+.past-chart .cc-plot { height: 150px; }
+.past-chart.is-empty > * { visibility: hidden; }
+.past-controls { display: flex; align-items: center; gap: 14px; padding-right: 52px; }
+.past-slider { flex: 1; min-width: 80px; height: 32px; }
+.past-readout { display: flex; gap: 14px; min-width: 250px; font-size: 14px; white-space: nowrap; }
+
 /* Six levels, the legend and its source need width where the window has little height. */
 @media (min-width: 1000px) and (max-height: 860px) {
   .layers:has(.legend:not([hidden]) .levels:not([hidden])) { width: 300px; margin-top: 10px; }

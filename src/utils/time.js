@@ -39,6 +39,9 @@ export const formatWeekday = (wall, lang = 'tr', width = 'long') =>
 export const formatShortDate = (wall, lang = 'tr') =>
   formatter(lang, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(wall);
 
+export const formatFullDate = (wall, lang = 'tr') =>
+  formatter(lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(wall);
+
 /** Current time in an IANA zone; returns "–" when the zone is unknown to the browser. */
 export function formatZoneTime(timeZone, prefs, now = Date.now()) {
   try {

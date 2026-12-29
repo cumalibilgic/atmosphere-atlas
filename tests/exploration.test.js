@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultDate, fetchPast, FIRST_DAY, inYear, lastChoice, lastDay, normalizeArchive, pairDays, presentYear, REACH, validDate, yearsAgo } from '../src/api/archive.js';
 import { maskGround, WIND_LEVELS } from '../src/api/gfs.js';
+import { formatDelta } from '../src/components/past.js';
 import { LAYER_STYLES, paintLayer, styleName } from '../src/globe/layerStyles.js';
 import { traceWind } from '../src/globe/windField.js';
+import { buildHash, parseHash } from '../src/state/route.js';
+import { sanitizeCity } from '../src/utils/city.js';
+
+// The ticker listens to the document as soon as it is imported.
+vi.hoisted(() => (globalThis.document ??= { hidden: false, addEventListener() {} }));
 
 const NOW = Date.UTC(2026, 11, 29, 18);
 const json = (body) => new Response(JSON.stringify(body));
@@ -77,6 +83,12 @@ describe('time machine dates', () => {
     expect(defaultDate(NOW)).toBe('1976-12-08');
     for (let d = 0; d < 366; d += 5) expect(validDate(defaultDate(NOW + d * 86400000), NOW + d * 86400000)).not.toBeNull();
   });
+  it('keeps the date in the link of this view only', () => {
+    const city = sanitizeCity({ id: 5, name: 'Oslo', latitude: 59.9, longitude: 10.7 });
+    expect(parseHash(buildHash('past', city, '1985-06-01'))).toMatchObject({ view: 'past', date: '1985-06-01', city: { name: 'Oslo' } });
+    expect(buildHash('explore', city, '1985-06-01')).not.toContain('1985');
+    expect(buildHash('past', { kind: 'me', latitude: 1, longitude: 2 }, '1985-06-01')).toBe('#/past?date=1985-06-01');
+  });
 });
 
 describe('time machine data', () => {
@@ -114,5 +126,10 @@ describe('time machine data', () => {
     vi.stubGlobal('fetch', vi.fn());
     await expect(fetchPast({ latitude: 1, longitude: 1 }, '1900-01-01', { now: NOW })).rejects.toMatchObject({ code: 'badRequest' });
     expect(fetch).not.toHaveBeenCalled();
+  });
+  it('converts differences without the Fahrenheit offset', () => {
+    expect(formatDelta(12, 7, { tempUnit: 'c', lang: 'en' })).toBe('+5.0°');
+    expect(formatDelta(7, 12, { tempUnit: 'f', lang: 'en' })).toBe('−9.0°');
+    expect(formatDelta(null, 3, { tempUnit: 'c', lang: 'en' })).toBe('–');
   });
 });

@@ -1,3 +1,4 @@
+import { fetchPast, validDate } from '../api/archive.js';
 import { fetchAirQuality } from '../api/airQuality.js';
 import { isAbort } from '../api/http.js';
 import { fetchLayer } from '../api/gfs.js';
@@ -22,6 +23,7 @@ export function createActions(store, notify) {
   let cityRequest = null;
   let discoverRequest = null;
   let layerRequest = null;
+  let pastRequest = null;
   let storageWarned = false;
   let lastAttempt = 0;
 
@@ -63,7 +65,7 @@ export function createActions(store, notify) {
     selectCity(raw, { view } = {}) {
       const city = sanitizeCity(canonical(raw));
       if (!city) return;
-      const patch = { city, view: view ?? (store.get().view === 'compare' ? 'compare' : 'explore') };
+      const patch = { city, view: view ?? (['compare', 'past'].includes(store.get().view) ? store.get().view : 'explore') };
       if (sameCity(city, store.get().city) && store.get().weather) {
         // Same place again: only bring it back into view.
         store.set({ ...patch, city: { ...city }, previewTime: null, selectedDay: null });
@@ -104,6 +106,23 @@ export function createActions(store, notify) {
         if (!request.signal.aborted) store.set({ layer: { ...shown, status: 'ready', field } });
       } catch (e) {
         if (!isAbort(e) && !request.signal.aborted) store.set({ layer: { ...shown, status: 'error', error: e.code ?? 'network', field: null } });
+      }
+    },
+    setPastDate(date) {
+      if (validDate(date)) store.set({ pastDate: date });
+    },
+    /** Time Machine: the chosen date and the same days of the newest year, for the selected city. */
+    async loadPast() {
+      pastRequest?.abort();
+      const { city, pastDate } = store.get();
+      if (!city) return;
+      const request = (pastRequest = new AbortController());
+      store.set({ past: { status: 'loading' } });
+      try {
+        const data = await fetchPast(city, pastDate, { signal: request.signal });
+        if (!request.signal.aborted) store.set({ past: { status: 'ready', data } });
+      } catch (e) {
+        if (!isAbort(e) && !request.signal.aborted) store.set({ past: { status: 'error', error: e.code ?? 'network' } });
       }
     },
     refresh: ({ silent = false } = {}) => load(store.get().city, { force: true, announce: !silent }),
