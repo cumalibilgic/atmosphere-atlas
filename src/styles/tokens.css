@@ -39,8 +39,8 @@
 }
 
 /* Weather moods. Skies stay dark enough for white text (at least 4.5:1) in every state. */
-[data-mood='clear-day'] { --mood-accent: #ffcf87; --mood-1: #123e69; --mood-2: #2c6892; --mood-3: #8a6540; }
-[data-mood='partly-day'] { --mood-accent: #ffd99b; --mood-1: #173a5c; --mood-2: #37617f; --mood-3: #6e6a66; }
+[data-mood='clear-day'] { --mood-accent: #ffcf87; --mood-1: #113a62; --mood-2: #2a628a; --mood-3: #4d6a82; }
+[data-mood='partly-day'] { --mood-accent: #ffd99b; --mood-1: #173a5c; --mood-2: #37617f; --mood-3: #4f6375; }
 [data-mood='cloudy-day'] { --mood-accent: #b4c8e0; --mood-1: #1d2937; --mood-2: #374759; --mood-3: #4b5866; }
 [data-mood='rain-day'] { --mood-accent: #74c4ee; --mood-1: #0c2038; --mood-2: #1a3f62; --mood-3: #245672; }
 [data-mood='snow-day'] { --mood-accent: #d6e6f5; --mood-1: #2b3a4c; --mood-2: #4c6076; --mood-3: #64768a; }

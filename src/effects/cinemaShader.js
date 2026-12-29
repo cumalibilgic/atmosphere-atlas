@@ -7,7 +7,7 @@ export const FRAGMENT = `#version 300 es
 precision highp float;
 out vec4 outColor;
 uniform vec2 uRes;
-uniform float uTime, uSun, uLow, uSunX, uSunY, uMoon, uPhase, uStars, uCloud, uDark, uRain, uSnow, uFog, uSlant, uDrift, uFlash, uFlashX, uText, uLamp;
+uniform float uTime, uSun, uLow, uSunX, uSunY, uMoon, uPhase, uStars, uCloud, uDark, uRain, uSnow, uFog, uSlant, uDrift, uFlash, uFlashX, uText, uLamp, uRows;
 uniform vec3 uTop, uMid, uEnd;
 const float TAU = 6.2831853;
 
@@ -82,9 +82,9 @@ vec3 sky(vec2 q, float H) {
     // A low sun floods the lower sky with its own colour.
     col = mix(col, mix(vec3(0.30, 0.17, 0.20), vec3(0.62, 0.33, 0.17), smoothstep(0.1, 0.55, g)), uLow * uSun * 0.62 * smoothstep(1.5, 0.1, d));
     float haze = 0.75 + 0.5 * fbm(q * vec2(1.6, 3.2) + vec2(uTime * 0.012, 0.0), 3);
-    col += warm * (exp(-d * 2.1) * 0.34 * haze + exp(-d * 7.5) * 0.36 + rays * exp(-d * 2.0) * smoothstep(0.03, 0.22, d) * 0.17) * uSun;
+    col += mix(warm, vec3(0.62, 0.80, 0.95), smoothstep(0.1, 0.6, d) * (1.0 - uLow)) * (exp(-d * 2.1) * 0.34 * haze + exp(-d * 7.5) * 0.36 + rays * exp(-d * 2.0) * smoothstep(0.03, 0.22, d) * 0.17) * uSun;
     // Low, warm haze near the horizon line of the panel.
-    col += warm * exp(-pow((g - 0.52) * 3.6, 2.0)) * 0.10 * (0.5 + uLow) * uSun * haze;
+    col += warm * exp(-pow((g - 0.52) * 3.6, 2.0)) * 0.10 * (0.25 + uLow) * uSun * haze;
     col = mix(col, vec3(1.0, 0.97, 0.90), smoothstep(0.052, 0.034, d) * uSun);
   }
 
@@ -222,10 +222,13 @@ void main() {
   // White text needs 4.5:1. Brightness is limited everywhere except around the sun and the moon.
   float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
   vec2 lamp = uMoon > uSun ? vec2(0.80, 0.21 * min(H, 1.35) + uLamp) : vec2(uSunX, uSunY * min(H, 1.35) + uLamp);
-  float room = exp(-length(q - lamp) * 5.5) * max(uSun, uMoon);
-  float cap = mix(mix(0.40, 0.31, clamp(uSnow * 2.0, 0.0, 1.0)), 1.1, clamp(room * 2.2, 0.0, 1.0));
+  // Nothing may shine through the rows of small text, nor through the column that holds the city.
+  float rows = smoothstep(uRows - 0.14, uRows - 0.01, g);
+  float room = exp(-length(q - lamp) * 8.0) * max(uSun, uMoon) * (1.0 - rows) * smoothstep(0.50, 0.72, q.x);
+  float cap = mix(mix(0.38, 0.31, max(rows, clamp(uSnow * 2.0, 0.0, 1.0))), 1.1, clamp(room * 2.6, 0.0, 1.0));
   col *= mix(1.0, cap / max(l, 1e-3), smoothstep(cap * 0.82, cap * 1.35, l));
-  col += vec3(0.86, 0.92, 1.0) * snow * 0.62; // after the limit: flakes are small and may be bright
+  // Added after the limit, because flakes are small and may be bright. They thin out over the text column.
+  col += vec3(0.86, 0.92, 1.0) * snow * 0.62 * mix(0.30, 1.0, smoothstep(0.52, 0.84, q.x));
   col += (hash(gl_FragCoord.xy + fract(uTime)) - 0.5) / 160.0;
   outColor = vec4(col, 1.0);
 }`;

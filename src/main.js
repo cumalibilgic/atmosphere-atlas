@@ -152,7 +152,13 @@ addEventListener('hashchange', onRoute);
 
 /* ---------- weather mood: colours, canvas and sound follow the shown conditions ---------- */
 let shown = null; // conditions the weather window shows, kept for a change of renderer
-let effects = forced2d ? null : createCinema($('#sky'), { lowPower, lampOffset: () => (stacked.matches ? 110 : 0), onLost: useCanvasSky });
+/** Top of the small text in the panel as a share of the sky's height. */
+const textRow = () => {
+  const sky = $('.sky').getBoundingClientRect();
+  const row = $('.feels-row')?.getBoundingClientRect();
+  return row?.height && sky.height ? Math.max(0.3, Math.min(0.6, (row.top - sky.top) / sky.height)) : 0.4;
+};
+let effects = forced2d ? null : createCinema($('#sky'), { lowPower, lampOffset: () => (stacked.matches ? 110 : 0), textRow, onLost: useCanvasSky });
 if (!effects) useCanvasSky();
 
 /** A canvas keeps its first context type for life, so the 2D version needs a new element. */
