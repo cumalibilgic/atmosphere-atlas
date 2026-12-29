@@ -90,8 +90,9 @@
   .layers-panel { display: none; }
   .layers.is-open { z-index: 5; }
   .layers.is-open .layers-panel { display: block; width: min(300px, calc(100vw - 36px)); margin-top: 8px; padding: 14px; border-radius: 18px; background: var(--deep); border: 1px solid var(--line-strong); box-shadow: var(--shadow); animation: rise 0.3s var(--ease); }
-  .layer-list { grid-template-columns: 1fr 1fr; margin: 0; }
-  .layer { height: 42px; }
+  .layer-list { grid-template-columns: 1fr 1fr; padding: 0; background: none; border: 0; }
+  .layers-title { margin-left: 2px; }
+  .layer { height: 44px; }
   .legend { padding: 0; background: none; border: 0; }
 }
 

@@ -43,14 +43,15 @@
 .disc-card .pill { margin-top: 10px; }
 
 /* ---------- global layers ---------- */
-.layers { margin-top: 26px; width: 214px; }
+.layers { margin-top: 18px; width: 214px; }
 .layers-toggle { display: none; }
-.layers-title { font-size: 13px; font-weight: 500; font-stretch: 100%; color: var(--muted); margin-bottom: 4px; }
-.layer-list { display: grid; justify-items: start; margin-left: -10px; }
-.layer { display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 14px 0 10px; border-radius: 99px; font-size: 14px; color: #c3cfe4; text-shadow: 0 0 8px var(--bg); transition: color 0.2s, background-color 0.2s; }
+.layers-title { font-size: 13px; font-weight: 500; font-stretch: 100%; color: var(--muted); margin: 0 0 7px 12px; }
+.layer-list { display: grid; gap: 2px; padding: 5px; border-radius: 18px; background: var(--glass); border: 1px solid var(--line); }
+.layer { display: inline-flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px 0 9px; border-radius: 13px; font-size: 14px; font-weight: 500; color: #cdd7e8; transition: color 0.2s, background-color 0.2s; }
 .layer .icon { width: 18px; height: 18px; }
 .layer:hover { color: var(--text); background: rgb(163 190 235 / 0.1); }
-.layer[aria-pressed='true'] { color: #071022; background: var(--accent); font-weight: 600; text-shadow: none; }
+.layer[aria-pressed='true'] { color: #071022; background: var(--accent); font-weight: 600; }
+.layer:active { transform: scale(0.98); }
 .layer.is-busy { animation: pulse 0.7s ease-in-out infinite alternate; }
 .legend { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); animation: rise 0.35s var(--ease); }
 .legend-unit { font-size: 12px; margin-bottom: 7px; }
@@ -61,15 +62,15 @@
 
 /* The flat map runs under the list, so the list brings its own ground. */
 @media (min-width: 1000px) and (min-height: 600px) {
-  .stage:has(.flat-map) .layers { padding: 12px 14px; border-radius: 18px; background: rgb(7 12 24 / 0.86); border: 1px solid var(--line); }
-  .stage:has(.flat-map) .legend { margin-top: 8px; padding: 0; background: none; border: 0; }
+  .stage:has(.flat-map) :is(.layer-list, .legend) { background: rgb(7 12 24 / 0.9); }
+  .stage:has(.flat-map) .layers-title { color: var(--text); text-shadow: 0 0 6px var(--bg), 0 0 6px var(--bg); }
 }
 
 /* An open Discover list or card needs the height, so the layers shrink to one row of icons. */
 @media (min-width: 1000px) and (min-height: 600px) {
   .finder:has(.disc-card:not([hidden]), .discover-menu:not([hidden])) {
     .layers { margin-top: 14px; }
-    .layer-list { grid-auto-flow: column; justify-content: start; gap: 4px; }
+    .layer-list { grid-auto-flow: column; justify-content: start; width: max-content; }
     .layer { width: 40px; height: 40px; padding: 0; justify-content: center; }
     .layer span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .legend-note { font-size: 11px; }
@@ -118,7 +119,7 @@
 
 /* ---------- tabs and blocks ---------- */
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line-strong); flex: none; }
-.tabs [role='tab'] { position: relative; height: 40px; font-weight: 500; color: #bdc9de; transition: color 0.2s; }
+.tabs [role='tab'] { position: relative; height: 40px; font-weight: 500; color: #ccd6e8; transition: color 0.2s; }
 .tabs [aria-selected='true'], .tabs [role='tab']:hover { color: var(--text); }
 .tabs [aria-selected='true']::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--accent); border-radius: 2px; }
 .stacked-only { display: none; }
@@ -128,10 +129,10 @@
 .metrics { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 22px; }
 .metric { position: relative; padding: 10px 0 9px; min-width: 0; }
 .metric:nth-child(n + 4) { border-top: 1px solid var(--line); }
-.metric dt { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #b9c6dc; white-space: nowrap; }
+.metric dt { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #c8d3e6; white-space: nowrap; }
 .metric dt .icon { width: 17px; height: 17px; color: var(--accent); flex: none; }
 .metric-value { font-size: 23px; font-weight: 480; font-stretch: 104%; letter-spacing: -0.01em; line-height: 1.35; min-height: 31px; white-space: nowrap; }
-.metric-note { font-size: 12px; line-height: 1.35; color: #b9c6dc; min-height: 16px; }
+.metric-note { font-size: 12px; line-height: 1.35; color: #c3cfe3; min-height: 16px; }
 .gauge { height: 2px; border-radius: 4px; background: rgb(163 190 235 / 0.18); overflow: hidden; margin: 2px 0 5px; }
 .gauge-fill { display: block; height: 100%; border-radius: 4px; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform 0.8s var(--ease); }
 .compass-box { position: absolute; right: 0; top: 9px; }
@@ -203,7 +204,7 @@
 .story-rest { margin-top: 5px; font-size: 14px; line-height: 1.5; color: #ccd7ea; }
 .story-source { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .tl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-height: 26px; text-shadow: 0 0 8px var(--bg), 0 0 14px var(--bg); }
-.timeline .tl-head h2 { font-size: 13px; font-stretch: 104%; }
+.timeline .tl-head h2 { font-size: 15px; font-stretch: 108%; }
 .tl-sub { font-size: 13px; color: var(--muted); }
 .tl-head .pill { padding: 4px 12px; }
 .tl-scroll { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -220,7 +221,7 @@
 .tl-hour[aria-pressed='true'] { background: rgb(163 190 235 / 0.17); box-shadow: inset 0 2px var(--accent); }
 .tl-hour.new-day::before { content: ''; position: absolute; left: -0.5px; top: 2px; bottom: 18px; width: 1px; background: var(--line-strong); }
 .tl-hour.new-day .tl-time { color: var(--accent); font-weight: 600; }
-.tl-time { font-size: 12px; color: var(--muted); }
+.tl-time { font-size: 12px; color: #c3cfe3; }
 .tl-icon { height: 30px; }
 .tl-icon .wi { width: 28px; height: 28px; }
 .tl-curve { position: relative; width: 100%; height: 100%; }
