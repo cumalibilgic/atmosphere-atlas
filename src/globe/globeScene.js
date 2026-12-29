@@ -204,6 +204,31 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
   const onPointer = () => wake();
   ['pointerdown', 'pointermove', 'pointerup'].forEach((type) => host.addEventListener(type, onPointer, { capture: true, passive: true }));
 
+  // City dots lie close together on a small globe. A drag that starts on one still turns the planet:
+  // once the finger has moved, the canvas takes the pointer over. A plain tap stays a tap.
+  let held = null;
+  let handedOver = null;
+  const onHold = (e) => {
+    held = e.target.closest?.('.marker') ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+  };
+  const onHeldMove = (e) => {
+    if (held?.id !== e.pointerId || !(e.buttons & 1) || Math.hypot(e.clientX - held.x, e.clientY - held.y) < 6) return;
+    held = null;
+    handedOver = e.pointerId;
+    const { pointerId, pointerType, isPrimary, clientX, clientY, buttons } = e;
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { pointerId, pointerType, isPrimary, clientX, clientY, buttons, button: 0, bubbles: true }));
+  };
+  // When the browser takes the finger for scrolling, the end is reported to the dot. The controls must
+  // hear of it too, or they would count that finger as still down.
+  const onHeldEnd = (e) => {
+    if (handedOver !== e.pointerId) return;
+    handedOver = null;
+    if (e.target !== canvas) canvas.dispatchEvent(new PointerEvent(e.type, { pointerId: e.pointerId, pointerType: e.pointerType }));
+  };
+  ['pointerup', 'pointercancel'].forEach((type) => host.addEventListener(type, onHeldEnd, true));
+  host.addEventListener('pointerdown', onHold, true);
+  host.addEventListener('pointermove', onHeldMove, true);
+
   /* ---------- markers, rings, arcs ---------- */
   let markers = [];
   let accent = '#56b8ff';
@@ -235,7 +260,10 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
     .arcDashGap(0.12)
     .arcDashAnimateTime(() => (motionOn ? 5200 : 0))
     .arcsTransitionDuration(motion ? 900 : 0)
-    .onGlobeClick(({ lat, lng }) => onPick({ latitude: lat, longitude: lng }));
+    .onGlobeClick(({ lat, lng }, e) => {
+      // Globe.gl also reports clicks on the city dots above the planet; those select the city itself.
+      if (!e?.target?.closest?.('.marker')) onPick({ latitude: lat, longitude: lng });
+    });
 
   function setMarkers(next) {
     const known = new Map(markers.map((m) => [m.key, m]));
@@ -419,6 +447,9 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
       stopFrame();
       document.removeEventListener('visibilitychange', pauseWhenIdle);
       ['pointerdown', 'pointermove', 'pointerup'].forEach((type) => host.removeEventListener(type, onPointer, { capture: true }));
+      ['pointerup', 'pointercancel'].forEach((type) => host.removeEventListener(type, onHeldEnd, true));
+      host.removeEventListener('pointerdown', onHold, true);
+      host.removeEventListener('pointermove', onHeldMove, true);
       host.removeEventListener('wheel', onWheel, { capture: true });
       ['uDay', 'uNight', 'uRelief', 'uClouds'].forEach((k) => uniforms[k].value?.dispose());
       [cloudMesh, haloMesh, stars, beam].forEach((m) => {

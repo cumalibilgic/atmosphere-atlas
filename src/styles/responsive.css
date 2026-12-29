@@ -51,6 +51,7 @@
   .stage { height: var(--stage); flex: none; }
   #globe { position: absolute; bottom: -70px; } /* the planet sinks into the sky instead of being cut */
   .stage-ui { inset: 0; }
+  .marker { touch-action: pan-y; }
   .finder { right: var(--gutter); top: 2px; width: auto; }
   .globe-tools { top: auto; bottom: 14px; right: 10px; transform: none; }
   .telemetry { bottom: 14px; }
