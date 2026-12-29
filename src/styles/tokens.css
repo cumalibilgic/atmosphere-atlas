@@ -1,0 +1,49 @@
+/* Animatable custom properties: changing a mood cross-fades the whole interface. */
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #a5a9ff; }
+@property --sky-1 { syntax: '<color>'; inherits: true; initial-value: #0a1024; }
+@property --sky-2 { syntax: '<color>'; inherits: true; initial-value: #182142; }
+@property --sky-3 { syntax: '<color>'; inherits: true; initial-value: #28305a; }
+
+:root {
+  --bg: #050914;
+  --deep: #080f20;
+  --surface: #101a2b;
+  --surface-2: #17233a;
+  --text: #f1f5ff;
+  --muted: #a3b1ca;
+  --line: rgb(163 190 235 / 0.14);
+  --line-strong: rgb(163 190 235 / 0.3);
+  --blue: #56b8ff;
+  --violet: #9b87ff;
+  --gold: #ffc978;
+  --danger: #ff9b8a;
+
+  --font: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
+  --bar: 68px;
+  --panel: clamp(384px, 31vw, 520px);
+  --gutter: 28px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --shadow: 0 18px 50px rgb(1 4 14 / 0.55);
+
+  --mood-accent: #a5a9ff;
+  --accent: var(--mood-accent);
+  transition: --accent 800ms ease, --sky-1 800ms ease, --sky-2 800ms ease, --sky-3 800ms ease;
+  color-scheme: dark;
+}
+
+/* Weather moods. Skies stay dark enough for white text (at least 4.5:1) in every state. */
+[data-mood='clear-day'] { --mood-accent: #ffc978; --sky-1: #0f3558; --sky-2: #285a80; --sky-3: #75593f; }
+[data-mood='partly-day'] { --mood-accent: #ffd591; --sky-1: #15324f; --sky-2: #325776; --sky-3: #586270; }
+[data-mood='cloudy-day'] { --mood-accent: #abc3e0; --sky-1: #1e2b3f; --sky-2: #37485f; --sky-3: #4a5a70; }
+[data-mood='rain-day'] { --mood-accent: #6cc8ea; --sky-1: #15273d; --sky-2: #28435e; --sky-3: #2c566e; }
+[data-mood='snow-day'] { --mood-accent: #cfe6fb; --sky-1: #293c54; --sky-2: #465d77; --sky-3: #586d84; }
+[data-mood='fog-day'] { --mood-accent: #a9cbc7; --sky-1: #2a343b; --sky-2: #45535a; --sky-3: #556467; }
+[data-mood='storm-day'] { --mood-accent: #ad99ff; --sky-1: #171733; --sky-2: #2b2858; --sky-3: #3b3468; }
+[data-mood='clear-night'] { --mood-accent: #a3a4ff; --sky-1: #070c22; --sky-2: #131a42; --sky-3: #2a2558; }
+[data-mood='partly-night'] { --mood-accent: #a5b1ff; --sky-1: #0a1024; --sky-2: #182142; --sky-3: #28305a; }
+[data-mood='cloudy-night'] { --mood-accent: #97b0d4; --sky-1: #0c1220; --sky-2: #1a2436; --sky-3: #253349; }
+[data-mood='rain-night'] { --mood-accent: #62b7e2; --sky-1: #070f1e; --sky-2: #0f2238; --sky-3: #16354c; }
+[data-mood='snow-night'] { --mood-accent: #b9d4f6; --sky-1: #0e1730; --sky-2: #213251; --sky-3: #35496b; }
+[data-mood='fog-night'] { --mood-accent: #98bbb8; --sky-1: #10181d; --sky-2: #232f35; --sky-3: #334246; }
+[data-mood='storm-night'] { --mood-accent: #a892ff; --sky-1: #0a0820; --sky-2: #1b1642; --sky-3: #2b2060; }
+[data-mood='fixed'] { --mood-accent: #56b8ff; --sky-1: #0a1226; --sky-2: #101d38; --sky-3: #152746; }
