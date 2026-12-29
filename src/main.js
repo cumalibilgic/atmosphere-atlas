@@ -30,7 +30,7 @@ import { createWeatherEffects } from './effects/weatherEffects.js';
 import { createFlatMap } from './globe/flatMap.js';
 import { createGlobeControls, createTelemetry } from './globe/globeControls.js';
 import { buildHash, parseHash } from './state/route.js';
-import { MAX_HISTORY, readJson, sanitizeCityList, sanitizePrefs, writeJson } from './state/storage.js';
+import { browserLang, MAX_HISTORY, readJson, sanitizeCityList, sanitizePrefs, writeJson } from './state/storage.js';
 import { createStore } from './state/store.js';
 import { formatCoords, sameCity, sanitizeCity } from './utils/city.js';
 import { $, $$ } from './utils/dom.js';
@@ -58,7 +58,7 @@ const store = createStore({
   airStatus: 'loading',
   previewTime: null, // wall time of the forecast hour being previewed, null = now
   selectedDay: null, // "YYYY-MM-DD" shown in the timeline, null = next 24 hours
-  prefs: sanitizePrefs(readJson('prefs')),
+  prefs: sanitizePrefs(readJson('prefs'), browserLang()),
   favorites: sanitizeCityList(readJson('favorites')),
   favoriteData: {},
   favoriteStatus: 'idle',

@@ -37,7 +37,7 @@ A cinematic 3D weather atlas that runs in the browser. Pick any place on the pla
 - **Time Machine**: any day since 1940 next to the same day of the newest year, with an animated chart of 31 days.
 - **Atmosphere Levels**: wind from the surface up to the jet stream and the lower stratosphere.
 - **Exploration**: Discover Earth, Surprise me, favorites and a history of the last 12 places.
-- **Your way**: Turkish and English, °C and °F, km/h, mph and m/s, 12 and 24-hour clock, optional ambient sound.
+- **Your way**: Turkish and English (the first visit follows your browser), °C and °F, km/h, mph and m/s, 12 and 24-hour clock, optional ambient sound.
 
 ## Cinematic Earth
 
