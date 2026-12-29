@@ -129,8 +129,9 @@
   .brand { gap: 8px; }
   /* First screen on a phone: search, a compact planet, the city, its temperature and its weather. */
   :root { --stage: clamp(228px, 44svh, 390px); }
-  .discover-row :is(.tour-start, .surprise) { width: 42px; padding: 0; justify-content: center; }
-  .discover-row :is(.tour-start, .surprise) span { display: none; }
+  /* The tour keeps its name; Discover and Surprise me shrink to icons. */
+  .discover-row :is(.discover-toggle, .surprise) { width: 42px; padding: 0; justify-content: center; }
+  .discover-row .discover-toggle span:not(.icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .stage-ui .telemetry { display: none; }
   .globe-tools { bottom: 2px; right: 4px; gap: 0; }
   .globe-tools #globe-full, .globe-tools #globe-reset { display: none; }
@@ -189,8 +190,6 @@
   .layers-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media (max-width: 374px) {
-  .discover-row { gap: 5px; }
-  .discover-toggle { gap: 6px; padding: 0 10px 0 8px; font-size: 13px; }
   .brand-name { font-size: 14px; }
   .brand { gap: 7px; }
   .brand-mark { width: 32px; }

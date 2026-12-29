@@ -10,7 +10,7 @@ import { icon, setIcon, weatherIcon } from './icons.js';
 
 /** "Discover Earth": category menu plus the card that explains why a city was picked. */
 export function createDiscover(root, { store, actions, tour }) {
-  const toggle = el('button', { type: 'button', class: 'discover-toggle', 'aria-expanded': 'false', 'aria-controls': 'discover-menu' }, icon('compass'), el('span', { 'data-i18n': 'discover.open', text: t('discover.open') }));
+  const toggle = el('button', { type: 'button', class: 'discover-toggle', 'data-i18n-title': 'discover.open', title: t('discover.open'), 'aria-expanded': 'false', 'aria-controls': 'discover-menu' }, icon('compass'), el('span', { 'data-i18n': 'discover.open', text: t('discover.open') }));
   const surprise = el('button', { type: 'button', class: 'surprise', 'data-i18n-title': 'discover.surprise', title: t('discover.surprise'), 'data-i18n-label': 'discover.surprise', 'aria-label': t('discover.surprise'), onclick: () => actions.discover('surprise') }, icon('dice'), el('span', { 'data-i18n': 'discover.surprise', text: t('discover.surprise') }));
   const start = el('button', { type: 'button', class: 'tour-start', id: 'tour-start', 'data-i18n-title': 'tour.start', title: t('tour.start'), 'data-i18n-label': 'tour.start', 'aria-label': t('tour.start'), onclick: () => (setOpen(false), tour.start()) }, icon('route'), el('span', { 'data-i18n': 'tour.title', text: t('tour.title') }));
   const chips = Object.keys(CATEGORIES).filter((c) => c !== 'surprise').map((c) => el('button', { type: 'button', class: 'chip', 'data-category': c, 'data-i18n': `discover.${c}`, text: t(`discover.${c}`), onclick: () => actions.discover(c) }));
