@@ -1,5 +1,6 @@
 import { fetchAirQuality } from '../api/airQuality.js';
 import { isAbort } from '../api/http.js';
+import { fetchLayer } from '../api/gfs.js';
 import { fetchBrief, fetchWeather, lastKnownWeather, WEATHER_TTL } from '../api/weather.js';
 import { CITY_POOL } from '../data/cities.js';
 import { DEFAULT_PREFS, MAX_FAVORITES, MAX_HISTORY, writeJson } from '../state/storage.js';
@@ -20,6 +21,7 @@ export const CATEGORIES = {
 export function createActions(store, notify) {
   let cityRequest = null;
   let discoverRequest = null;
+  let layerRequest = null;
   let storageWarned = false;
   let lastAttempt = 0;
 
@@ -84,6 +86,21 @@ export function createActions(store, notify) {
       store.set({ history: [] });
       persist('history', []);
       notify('history.cleared');
+    },
+
+    /** Shows one global field on the globe; the same name again, or null, turns it off. */
+    async setLayer(name) {
+      layerRequest?.abort();
+      const { layer } = store.get();
+      if (!name || (layer?.name === name && layer.status !== 'error')) return store.set({ layer: null });
+      const request = (layerRequest = new AbortController());
+      store.set({ layer: { name, status: 'loading', field: layer?.field ?? null } });
+      try {
+        const field = await fetchLayer(name, { signal: request.signal });
+        if (!request.signal.aborted) store.set({ layer: { name, status: 'ready', field } });
+      } catch (e) {
+        if (!isAbort(e) && !request.signal.aborted) store.set({ layer: { name, status: 'error', error: e.code ?? 'network', field: null } });
+      }
     },
     refresh: ({ silent = false } = {}) => load(store.get().city, { force: true, announce: !silent }),
     refreshIfOld() {
