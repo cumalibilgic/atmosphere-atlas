@@ -33,6 +33,9 @@ A cinematic 3D weather atlas that runs in the browser. Pick any place on the pla
 - **Live conditions**: temperature, wind, humidity, pressure, UV index, sun path and European air quality.
 - **24 hours and 7 days**: select an hour and the whole interface previews that moment, clearly marked as a forecast.
 - **City Comparison Lab**: up to three cities side by side, with temperature curves aligned to the same moment.
+- **World Tour**: seven stops chosen from current weather, flown one after the other. Pause, skip or go back at any time.
+- **Time Machine**: any day since 1940 next to the same day of the newest year, with an animated chart of 31 days.
+- **Atmosphere Levels**: wind from the surface up to the jet stream and the lower stratosphere.
 - **Exploration**: Discover Earth, Surprise me, favorites and a history of the last 12 places.
 - **Your way**: Turkish and English, °C and °F, km/h, mph and m/s, 12 and 24-hour clock, optional ambient sound.
 
@@ -53,6 +56,18 @@ One shader draws sun, cloud, rain on glass, layered snow, drifting fog, distant 
 ![Wind speed and streamlines over the Atlantic with a legend](docs/screenshot-wind.webp)
 
 Temperature, wind, cloud cover and precipitation come from the complete 0.5° grid of the **NOAA GFS** model, not from a handful of cities stretched over a map. The browser requests only the bytes of one field (roughly 170 to 280 KB, two fields for wind) and decodes the GRIB2 data itself. The legend always names the model run and the time shown.
+
+### Atmosphere Levels
+
+The wind layer can climb from 10 m to 850, 700, 500, 250 and 100 hPa, roughly 1.5 to 16 km. The legend names the level, its approximate height and the wind above the selected city. Where the ground is higher than the level, as in Tibet at 700 hPa, the map stays empty instead of showing the model's extrapolated values.
+
+## World Tour
+
+The tour reads the current weather of 24 sample cities and picks up to seven: the coldest and warmest of them, then storm, snow, rain, strong wind, humid air or a clear sky where they really occur. The card names the reason for each stop. Dragging the globe, choosing a city or opening another view pauses the tour. With reduced motion it never advances by itself.
+
+## Time Machine
+
+Pick a date from 2 January 1940 onwards and compare it with the same day of the newest year in the archive. Both sides come from one model, the **ERA5** reanalysis, so they are comparable. The newest days arrive about five days late, and days without data stay empty. One day or month shows weather, not climate change.
 
 ## Weather Story
 
@@ -82,8 +97,8 @@ A few sentences describe the hours ahead in English or Turkish. They are built b
 
 ```text
 src/
-  api/           Open-Meteo clients, NOAA GFS and GRIB2 reader, retry and backoff
-  app/           actions, selectors, animation loop
+  api/           Open-Meteo clients, ERA5 archive, NOAA GFS and GRIB2 reader, retry and backoff
+  app/           actions, selectors, world tour, animation loop
   components/    search, weather panel, story, layers, timeline, comparison, ...
   data/          sample cities
   effects/       weather shader, 2D fallback, ambient sound
@@ -119,7 +134,7 @@ npm run dev       # http://localhost:5173
 npm test
 ```
 
-The unit tests cover GRIB2 decoding, layer switching, network failures, camera flights, time zones, the weather story, stored data and the 2D map. [CI](.github/workflows/ci.yml) runs them together with the production build on every pull request.
+The unit tests cover GRIB2 decoding, layer switching, wind levels, archive dates, the world tour, network failures, camera flights, time zones, the weather story, stored data and the 2D map. [CI](.github/workflows/ci.yml) runs them together with the production build on every pull request.
 
 Add `?renderer=2d` to the URL to see the fallback for browsers without WebGL.
 
@@ -140,6 +155,7 @@ The image for shared links is [docs/branding/social-preview.png](docs/branding/s
 | Weather, air quality, geocoding | [Open-Meteo](https://open-meteo.com/) | Data CC BY 4.0, free API for [non-commercial use](https://open-meteo.com/en/terms) |
 | Global layers | [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) on AWS | US government work, public domain |
 | Air quality model | [CAMS](https://atmosphere.copernicus.eu/), via Open-Meteo | See Open-Meteo |
+| Historical weather | [ERA5](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels) (Copernicus Climate Change Service, ECMWF), via [Open-Meteo](https://open-meteo.com/en/docs/historical-weather-api) | CC BY 4.0 |
 | Place names | [GeoNames](https://www.geonames.org/), via Open-Meteo | CC BY 4.0 |
 | Earth surface and night lights | NASA Blue Marble and Black Marble | [Details](public/textures/README.md) |
 | Archivo typeface | The Archivo Project Authors | [SIL OFL 1.1](public/licenses/Archivo-OFL.txt) |
@@ -147,7 +163,7 @@ The image for shared links is [docs/branding/social-preview.png](docs/branding/s
 
 ## Privacy
 
-No accounts, cookies or trackers. The coordinates of the place you select go to Open-Meteo. A global layer downloads a file from NOAA's archive without sending a place. **Use my location** asks only when pressed, and that position is neither stored nor written to the URL. Preferences, favorites, history and recent weather stay in your browser and can be deleted under "Data and privacy".
+No accounts, cookies or trackers. The coordinates of the place you select, and the date in the Time Machine, go to Open-Meteo. A global layer downloads a file from NOAA's archive without sending a place. **Use my location** asks only when pressed, and that position is neither stored nor written to the URL. Preferences, favorites, history and recent weather stay in your browser and can be deleted under "Data and privacy".
 
 ## Accessibility
 
@@ -161,7 +177,9 @@ No accounts, cookies or trackers. The coordinates of the place you select go to 
 - Global layers show the nearest three-hour step. They are not radar or live measurements.
 - The wind lines show one moment; their movement illustrates direction and speed.
 - The clouds shown by default are decorative and disappear while a layer is on.
-- Discover Earth looks at 24 sample cities, not at the whole world.
+- ERA5 describes grid cells of about 25 km. Coasts, mountains and cities can differ from a local station, and early decades rest on fewer observations.
+- Heights of pressure levels are averages; the real height changes with the weather.
+- Discover Earth and the World Tour look at 24 sample cities, not at the whole world.
 - Points picked on the globe are named by their coordinates, because no reverse geocoding service is used.
 
 ## License
