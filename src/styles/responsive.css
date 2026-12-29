@@ -94,6 +94,7 @@
   .layers-title { margin-left: 2px; }
   .layer { height: 44px; }
   .legend { padding: 0; background: none; border: 0; }
+  .level { height: 44px; }
 }
 
 @media (min-width: 640px) and (max-width: 999px) {

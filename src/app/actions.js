@@ -88,18 +88,22 @@ export function createActions(store, notify) {
       notify('history.cleared');
     },
 
-    /** Shows one global field on the globe; the same name again, or null, turns it off. */
-    async setLayer(name) {
+    /**
+     * Shows one global field on the globe; the same name again, or null, turns it off.
+     * Wind also takes a `level`; naming one always shows it instead of switching off.
+     */
+    async setLayer(name, { level } = {}) {
       layerRequest?.abort();
       const { layer } = store.get();
-      if (!name || (layer?.name === name && layer.status !== 'error')) return store.set({ layer: null });
+      if (!name || (layer?.name === name && !level && layer.status !== 'error')) return store.set({ layer: null });
       const request = (layerRequest = new AbortController());
-      store.set({ layer: { name, status: 'loading', field: layer?.field ?? null } });
+      const shown = { name, ...(name === 'wind' && { level: level ?? 'surface' }) };
+      store.set({ layer: { ...shown, status: 'loading', field: layer?.field ?? null } });
       try {
-        const field = await fetchLayer(name, { signal: request.signal });
-        if (!request.signal.aborted) store.set({ layer: { name, status: 'ready', field } });
+        const field = await fetchLayer(name, { signal: request.signal, level: shown.level });
+        if (!request.signal.aborted) store.set({ layer: { ...shown, status: 'ready', field } });
       } catch (e) {
-        if (!isAbort(e) && !request.signal.aborted) store.set({ layer: { name, status: 'error', error: e.code ?? 'network', field: null } });
+        if (!isAbort(e) && !request.signal.aborted) store.set({ layer: { ...shown, status: 'error', error: e.code ?? 'network', field: null } });
       }
     },
     refresh: ({ silent = false } = {}) => load(store.get().city, { force: true, announce: !silent }),

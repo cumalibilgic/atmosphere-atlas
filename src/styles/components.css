@@ -68,7 +68,7 @@
 
 /* An open Discover list or card needs the height, so the layers shrink to one row of icons. */
 @media (min-width: 1000px) and (min-height: 600px) {
-  .finder:has(.disc-card:not([hidden]), .discover-menu:not([hidden])) {
+  .finder:has(.disc-card:not([hidden]), .discover-menu:not([hidden]), .legend:not([hidden]) .levels:not([hidden])) {
     .layers { margin-top: 14px; }
     .layer-list { grid-auto-flow: column; justify-content: start; width: max-content; }
     .layer { width: 40px; height: 40px; padding: 0; justify-content: center; }
@@ -331,3 +331,25 @@
 .toasts { position: fixed; left: 50%; top: calc(var(--bar) + 6px); transform: translateX(-50%); z-index: 40; display: grid; justify-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px); pointer-events: none; }
 .toast { pointer-events: auto; display: flex; gap: 14px; padding: 10px 18px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line-strong); box-shadow: var(--shadow); font-size: 14px; animation: rise 0.3s var(--ease); transition: opacity 0.25s; max-width: 460px; }
 .toast.leaving { opacity: 0; }
+
+/* ---------- atmosphere levels ---------- */
+.levels { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.level-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.level { height: 32px; border-radius: 10px; font-size: 13px; font-weight: 540; background: rgb(163 190 235 / 0.09); transition: background-color 0.2s; }
+.level:hover { background: rgb(163 190 235 / 0.2); }
+.level[aria-pressed='true'] { background: var(--accent); color: #071022; }
+.level.is-busy { animation: pulse 0.7s ease-in-out infinite alternate; }
+.level-name { margin-top: 8px; font-size: 12px; line-height: 1.35; }
+.level-here { margin: 2px 0 6px; font-size: 13px; font-weight: 540; line-height: 1.35; }
+
+/* Six levels, the legend and its source need width where the window has little height. */
+@media (min-width: 1000px) and (max-height: 860px) {
+  .layers:has(.legend:not([hidden]) .levels:not([hidden])) { width: 300px; margin-top: 10px; }
+  .level-list { grid-template-columns: repeat(6, 1fr); }
+  .levels { margin-bottom: 6px; padding-bottom: 6px; }
+  .level { height: 30px; font-size: 12px; }
+}
+@media (min-width: 1000px) and (max-height: 760px) {
+  .finder:has(.legend:not([hidden])) .layers-title, .level-about { display: none; }
+  .legend { margin-top: 6px; padding-block: 9px; }
+}
