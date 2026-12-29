@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { smoothPath } from '../src/components/chart.js';
 import { CITY_POOL } from '../src/data/cities.js';
 import { buildHash, parseHash } from '../src/state/route.js';
-import { DEFAULT_PREFS, readJson, sanitizeCityList, sanitizePrefs, writeJson } from '../src/state/storage.js';
+import { browserLang, DEFAULT_PREFS, readJson, sanitizeCityList, sanitizePrefs, writeJson } from '../src/state/storage.js';
 import { createStore } from '../src/state/store.js';
 import { sanitizeCity } from '../src/utils/city.js';
 import { lightPhase, solarElevation, subsolarPoint } from '../src/utils/solar.js';
@@ -32,6 +32,22 @@ describe('storage', () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ id: '1', countryCode: 'TR', timezone: 'Europe/Istanbul' });
     expect(sanitizeCityList('nope')).toEqual([]);
+  });
+});
+
+describe('language of the first visit', () => {
+  it('follows the browser and falls back to English', () => {
+    expect(browserLang(['tr-TR', 'en-US'])).toBe('tr');
+    expect(browserLang(['en-GB', 'tr'])).toBe('en');
+    expect(browserLang(['de-DE', 'TR'])).toBe('tr');
+    expect(browserLang(['ja'])).toBe('en');
+    expect(browserLang([])).toBe('en');
+    expect(browserLang(null)).toBe('en');
+  });
+  it('never overrides a language that was chosen before', () => {
+    expect(sanitizePrefs(null, 'en').lang).toBe('en');
+    expect(sanitizePrefs({ lang: 'tr' }, 'en').lang).toBe('tr');
+    expect(sanitizePrefs({ lang: 'xx' }, 'en').lang).toBe('en');
   });
 });
 

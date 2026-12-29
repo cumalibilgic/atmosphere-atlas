@@ -36,9 +36,14 @@ export const DEFAULT_PREFS = Object.freeze({
 
 const ALLOWED = { lang: ['tr', 'en'], tempUnit: ['c', 'f'], windUnit: ['kmh', 'mph', 'ms'] };
 
+/** Language for a first visit: the visitor's first preference that exists here, otherwise English. */
+export function browserLang(languages = globalThis.navigator?.languages) {
+  return [...(languages ?? [])].map((tag) => String(tag).toLowerCase().split('-')[0]).find((l) => ALLOWED.lang.includes(l)) ?? 'en';
+}
+
 /** Keeps known keys with valid values and replaces everything else with defaults. */
-export function sanitizePrefs(raw) {
-  const prefs = { ...DEFAULT_PREFS };
+export function sanitizePrefs(raw, lang = DEFAULT_PREFS.lang) {
+  const prefs = { ...DEFAULT_PREFS, lang };
   if (!raw || typeof raw !== 'object') return prefs;
   for (const [key, fallback] of Object.entries(DEFAULT_PREFS)) {
     const value = raw[key];
