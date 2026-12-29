@@ -190,8 +190,11 @@ function globeLayout() {
   }
   const bar = $('.topbar').offsetHeight;
   const strip = store.get().view === 'compare' ? $('#compare-chart') : $('#timeline');
-  const free = innerHeight - bar - strip.offsetHeight;
-  return { width: innerWidth, height: innerHeight, x: stage.width * 0.53, y: bar + free * 0.53, radius: Math.min(stage.width * 0.34, free * 0.54) };
+  // The planet fills the space between the top bar and the headline and stops short of both.
+  const top = bar - 14;
+  const bottom = innerHeight - strip.offsetHeight + parseFloat(getComputedStyle(strip).paddingTop) - 16;
+  // A visit to a city moves the camera a little closer than the home view, hence the margin.
+  return { width: innerWidth, height: innerHeight, x: stage.width * 0.53, y: (top + bottom) / 2, radius: Math.min(stage.width * 0.34, (bottom - top) / 2 / 1.135) };
 }
 
 function placeGlobe() {
