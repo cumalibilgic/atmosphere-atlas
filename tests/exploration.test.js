@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultDate, fetchPast, FIRST_DAY, inYear, lastChoice, lastDay, normalizeArchive, pairDays, presentYear, REACH, validDate, yearsAgo } from '../src/api/archive.js';
 import { maskGround, WIND_LEVELS } from '../src/api/gfs.js';
 import { formatDelta } from '../src/components/past.js';
+import { CITY_POOL } from '../src/data/cities.js';
 import { LAYER_STYLES, paintLayer, styleName } from '../src/globe/layerStyles.js';
 import { traceWind } from '../src/globe/windField.js';
 import { buildHash, parseHash } from '../src/state/route.js';
 import { sanitizeCity } from '../src/utils/city.js';
+import { distance, planTour } from '../src/utils/tour.js';
 
 // The ticker listens to the document as soon as it is imported.
 vi.hoisted(() => (globalThis.document ??= { hidden: false, addEventListener() {} }));
@@ -131,5 +133,35 @@ describe('time machine data', () => {
     expect(formatDelta(12, 7, { tempUnit: 'c', lang: 'en' })).toBe('+5.0°');
     expect(formatDelta(7, 12, { tempUnit: 'f', lang: 'en' })).toBe('−9.0°');
     expect(formatDelta(null, 3, { tempUnit: 'c', lang: 'en' })).toBe('–');
+  });
+});
+
+/* ---------- world tour ---------- */
+const now = (patch) => ({ temp: 15, humidity: 50, precip: 0, code: 2, wind: 5, isDay: true, ...patch });
+const pool = CITY_POOL.map(sanitizeCity);
+const rows = (patches = {}) => pool.map((city) => ({ city, now: now(patches[city.name]), offset: 0 }));
+
+describe('tour plan', () => {
+  it('gives every stop a reason that is true', () => {
+    const stops = planTour(rows({ Yakutsk: { temp: -43, code: 3 }, Dubai: { temp: 38 }, Lima: { code: 95 }, Bergen: { code: 73 }, London: { code: 63, precip: 2 }, Wellington: { wind: 60 } }), { from: pool[4] });
+    const by = Object.fromEntries(stops.map((s) => [s.reason, s.city.name]));
+    expect(by).toMatchObject({ cold: 'Yakutsk', warm: 'Dubai', storm: 'Lima', snow: 'Bergen', rain: 'London', wind: 'Wellington' });
+    expect(stops).toHaveLength(7);
+    expect(new Set(stops.map((s) => s.city.id)).size).toBe(7);
+  });
+  it('does not call a runner-up the coldest place', () => {
+    const from = pool.find((c) => c.name === 'Yakutsk');
+    const stops = planTour(rows({ Yakutsk: { temp: -43 }, Anchorage: { temp: -16 } }), { from });
+    expect(stops.some((s) => s.reason === 'cold')).toBe(false);
+    expect(stops.some((s) => s.city.id === from.id)).toBe(false);
+  });
+  it('goes to the nearest stop first and leaves out places without data', () => {
+    const list = rows();
+    list[0].now = null;
+    const stops = planTour(list, { from: pool[4] });
+    expect(stops.some((s) => s.city.id === pool[0].id)).toBe(false);
+    const legs = stops.map((s) => distance(pool[4], s.city));
+    expect(legs[0]).toBe(Math.min(...legs));
+    expect(planTour([])).toEqual([]);
   });
 });
