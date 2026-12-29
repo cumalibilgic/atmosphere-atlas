@@ -1,6 +1,7 @@
 """Builds public/textures from the NASA based images shipped with the `three-globe` package.
 
 Usage:  python scripts/prepare_textures.py        (needs Pillow and NumPy)
+        python scripts/prepare_textures.py --clouds     (cloud layer only)
 
 Outputs
   earth-day-{2k,4k}.webp    NASA Blue Marble, recompressed
@@ -8,6 +9,7 @@ Outputs
   earth-relief.webp         greyscale: 0 = water, 30..255 = land elevation
   earth-clouds.webp         original procedural cloud cover (decorative, not satellite data)
 """
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -73,35 +75,52 @@ def fbm(p, octaves, gain=0.52):
     return s
 
 
+def rotate(p, axis, angle):
+    ca, sa = np.cos(angle)[:, None], np.sin(angle)[:, None]
+    return p * ca + np.cross(axis, p) * sa + axis * (p @ axis)[:, None] * (1 - ca)
+
+
 def clouds(w=2048, h=1024):
+    """Weather systems first (where clouds are), then broken texture (what they look like)."""
     lon = (np.arange(w) + 0.5) / w * 2 * np.pi
     lat = np.pi / 2 - (np.arange(h) + 0.5) / h * np.pi
     lon, lat = (a.ravel().astype(np.float32) for a in np.meshgrid(lon, lat))
     p = np.stack([np.cos(lat) * np.cos(lon), np.sin(lat), np.cos(lat) * np.sin(lon)], 1)
+    fine_p = p.copy()
 
-    # Twist space around a few storm centres so the noise winds up into spirals.
-    for _ in range(16):
-        la = np.radians(rng.choice([-1, 1]) * rng.uniform(28, 62))
+    # A few mid-latitude lows wind the large scale up into commas. The fine texture follows only
+    # a little, otherwise it smears into brush strokes.
+    for _ in range(13):
+        sign = rng.choice([-1, 1])
+        la = np.radians(sign * rng.uniform(38, 62))
         lo = rng.uniform(0, 2 * np.pi)
         c = np.array([np.cos(la) * np.cos(lo), np.sin(la), np.cos(la) * np.sin(lo)], np.float32)
         d = np.arccos(np.clip(p @ c, -1, 1))
-        ang = np.sign(la) * rng.uniform(1.6, 3.2) * np.exp(-((d / rng.uniform(0.13, 0.26)) ** 2))
-        ca, sa = np.cos(ang)[:, None], np.sin(ang)[:, None]
-        p = p * ca + np.cross(c, p) * sa + c * (p @ c)[:, None] * (1 - ca)
+        ang = sign * rng.uniform(1.3, 2.3) * np.exp(-((d / rng.uniform(0.13, 0.22)) ** 2))
+        p = rotate(p, c, ang)
+        fine_p = rotate(fine_p, c, ang * 0.45)
 
-    stretched = p * np.array([1, 1.75, 1], np.float32)
-    warp = np.stack([fbm(stretched * 2.4 + k * 9.1, 4) for k in range(3)], 1)
-    big = fbm(stretched * 2.2 + warp * 0.9, 4)
-    fine = fbm(stretched * 7.5 + warp * 2.6, 6, 0.6)
     deg = np.degrees(lat)
-    band = (0.30 * np.exp(-(((deg - 5) / 9) ** 2)) + 0.32 * np.exp(-(((np.abs(deg) - 54) / 17) ** 2))
+    wide = p * np.array([1, 1.5, 1], np.float32)
+    warp = np.stack([fbm(wide * 2.1 + k * 9.1, 4) for k in range(3)], 1)
+    systems = fbm(wide * 2.3 + warp * 1.1, 5)
+    # Tropical convergence, storm tracks and the dry subtropics in between.
+    band = (0.17 * np.exp(-(((deg - 6) / 8) ** 2)) + 0.20 * np.exp(-(((np.abs(deg) - 56) / 16) ** 2))
             - 0.20 * np.exp(-(((np.abs(deg) - 24) / 11) ** 2)))
-    v = big * 0.95 + fine * 0.62 + band - 0.06
-    v = np.clip(v / 0.72, 0, 1) ** 1.15
-    save(Image.fromarray((v.reshape(h, w) * 255).astype(np.uint8)), "earth-clouds.webp", 74)
+    cover = np.clip((systems + band + 0.10) / 0.62, 0, 1)
+
+    # Puffy cells: ridged noise eats holes into the cover, more so where the cover is thin.
+    cells = 1 - np.abs(fbm(fine_p * 17 + warp * 1.6, 5, 0.56)) * 2.3
+    grain = fbm(fine_p * 46 + warp * 2.0, 4, 0.6)
+    wisps = fbm(fine_p * np.array([9, 22, 9], np.float32) + warp * 3.0, 5, 0.58)
+    texture = 0.55 * cells + 0.55 * grain + 0.75 * wisps
+    v = cover * (0.62 + 0.45 * cover) + (texture - 0.42) * (0.62 - 0.30 * cover) * np.clip(cover * 3.2, 0, 1)
+    v = np.clip((v - 0.10) / 1.12 + 0.10 * (grain + wisps) * cover, 0, 1) ** 1.2
+    save(Image.fromarray((v.reshape(h, w) * 255).astype(np.uint8)), "earth-clouds.webp", 72)
 
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    surfaces()
+    if "--clouds" not in sys.argv:
+        surfaces()
     clouds()
