@@ -17,13 +17,13 @@ Tarayıcıda çalışan sinematik 3D hava atlası. Dünya'da bir yer seçin, tek
 
 </div>
 
-![New York üzerinde açık gökyüzü, güneş alan Dünya ve 24 saatlik tahmin](docs/screenshot-explore.webp)
+![Kapalı bir günde New York, güneş alan Dünya ve 24 saatlik tahmin](docs/screenshot-explore.webp)
 
 ## Canlı demo
 
 **<https://cumalibilgic.github.io/atmosphere-atlas/>** hesap veya API anahtarı istemez.
 
-[![24 saniyelik tur: İstanbul aranır, Tokyo'ya geçilir, rüzgâr katmanı açılır ve iki şehir karşılaştırılır](docs/demo.webp)](docs/demo.mp4)
+[![32 saniyelik demo: dünya turu iki durağa uçar, rüzgâr katmanı jet akımına çıkar, Zaman Makinesi Yakutsk'u 1976 ve 2026 için karşılaştırır](docs/demo.webp)](docs/demo.mp4)
 
 <sub>Çalışan uygulamada, canlı veriyle kaydedildi. <a href="docs/demo.mp4">Daha net MP4 sürümü</a>.</sub>
 
@@ -41,11 +41,15 @@ Tarayıcıda çalışan sinematik 3D hava atlası. Dünya'da bir yer seçin, tek
 
 ![Québec'te kar yağarken hava paneli](docs/screenshot-weather.webp)
 
-![Atlantik üzerinde rüzgâr hızı ve akış çizgileri](docs/screenshot-wind.webp)
+![Amerika üzerinde 250 hPa rüzgârı ve jet akımları](docs/screenshot-wind.webp)
 
-| Mobil ilk ekran | Küresel katmanlar |
-| :---: | :---: |
-| <img src="docs/screenshot-mobile.webp" width="360" alt="Arama, kompakt Dünya, şehir, sıcaklık ve hava durumu"> | <img src="docs/screenshot-mobile-layers.webp" width="360" alt="Açık katman menüsü ve lejant"> |
+![Dünya turu, örnek havuzun en soğuk yeri Yakutsk'ta: −43°C](docs/screenshot-tour.webp)
+
+![Zaman Makinesi: 8 Aralık 1976 ve 2026'da New York](docs/screenshot-past.webp)
+
+| Mobil ilk ekran | Rüzgâr seviyeleri | Dünya turu |
+| :---: | :---: | :---: |
+| <img src="docs/screenshot-mobile.webp" width="260" alt="Arama, kompakt Dünya, şehir, sıcaklık ve hava durumu"> | <img src="docs/screenshot-mobile-layers.webp" width="260" alt="Açık katman menüsü, altı rüzgâr seviyesi ve lejant"> | <img src="docs/screenshot-mobile-tour.webp" width="260" alt="Gezinme çubuğunun üzerinde tur oynatıcısı"> |
 
 ## Kurulum
 
