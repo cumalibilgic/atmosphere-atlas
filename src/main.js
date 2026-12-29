@@ -1,0 +1,334 @@
+import '@fontsource-variable/archivo/wdth.css';
+import './styles/tokens.css';
+import './styles/base.css';
+import './styles/layout.css';
+import './styles/components.css';
+import './styles/effects.css';
+import './styles/responsive.css';
+
+import { createActions } from './app/actions.js';
+import { motionAllowed, selectConditions } from './app/selectors.js';
+import { COMPARE_COLORS, createComparison } from './components/comparison.js';
+import { createDetails } from './components/details.js';
+import { createDiscover } from './components/discover.js';
+import { createFavorites } from './components/favorites.js';
+import { hydrateIcons } from './components/icons.js';
+import { createCitySearch } from './components/search.js';
+import { createAbout, createSettings } from './components/settings.js';
+import { createTimeline } from './components/timeline.js';
+import { showToast } from './components/toast.js';
+import { createWeatherPanel } from './components/weatherPanel.js';
+import { CITY_POOL, DEFAULT_CITY } from './data/cities.js';
+import { createAmbientSound } from './effects/ambientSound.js';
+import { createWeatherEffects } from './effects/weatherEffects.js';
+import { createFlatMap } from './globe/flatMap.js';
+import { createGlobeControls, createTelemetry } from './globe/globeControls.js';
+import { buildHash, parseHash } from './state/route.js';
+import { readJson, sanitizeCityList, sanitizePrefs, writeJson } from './state/storage.js';
+import { createStore } from './state/store.js';
+import { sameCity, sanitizeCity } from './utils/city.js';
+import { $, $$ } from './utils/dom.js';
+import { cityLabel } from './utils/label.js';
+import { sunState } from './utils/time.js';
+import { setLanguage, t, translateDocument } from './utils/translations.js';
+
+const html = document.documentElement;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const lowPower = (navigator.hardwareConcurrency ?? 8) <= 4 || (navigator.deviceMemory ?? 8) <= 2 || navigator.connection?.saveData === true;
+
+/* ---------- state ---------- */
+const route = parseHash(location.hash);
+const store = createStore({
+  view: route.view,
+  city: null,
+  weather: null,
+  weatherStatus: 'loading',
+  weatherError: null,
+  weatherFailed: false, // true only when there is nothing at all to show
+  air: null,
+  airStatus: 'loading',
+  previewTime: null, // wall time of the forecast hour being previewed, null = now
+  selectedDay: null, // "YYYY-MM-DD" shown in the timeline, null = next 24 hours
+  prefs: sanitizePrefs(readJson('prefs')),
+  favorites: sanitizeCityList(readJson('favorites')),
+  favoriteData: {},
+  favoriteStatus: 'idle',
+  compare: sanitizeCityList(readJson('compare'), 3),
+  compareData: {},
+  discovery: null,
+  locating: false,
+  light: 'live',
+  sceneKind: null,
+  reducedMotion: reduced.matches,
+  minute: 0,
+  hour: 0
+});
+setLanguage(store.get().prefs.lang);
+
+const notify = (key, params = {}, action) => {
+  const { lang } = store.get().prefs;
+  showToast(t(key, params.city ? { ...params, city: cityLabel(params.city, lang) } : params), action);
+};
+const actions = createActions(store, notify);
+const ctx = { store, actions };
+
+/* ---------- language, theme and motion on <html> ---------- */
+hydrateIcons();
+store.watch(['prefs'], ({ prefs }) => {
+  setLanguage(prefs.lang);
+  html.lang = prefs.lang;
+  translateDocument();
+  $('#unit-toggle').dataset.on = prefs.tempUnit;
+  $('#unit-toggle').setAttribute('aria-label', t('a11y.unit', { unit: `°${prefs.tempUnit.toUpperCase()}` }));
+  $('#lang-toggle').dataset.on = prefs.lang;
+  $('#lang-toggle').setAttribute('aria-label', t('a11y.lang'));
+});
+store.watch(['prefs', 'reducedMotion'], (s) => html.classList.toggle('no-motion', !motionAllowed(s)));
+html.dataset.ready = '';
+reduced.addEventListener('change', () => store.set({ reducedMotion: reduced.matches }));
+$('#unit-toggle').addEventListener('click', () => actions.setPrefs({ tempUnit: store.get().prefs.tempUnit === 'c' ? 'f' : 'c' }));
+$('#lang-toggle').addEventListener('click', () => actions.setPrefs({ lang: store.get().prefs.lang === 'tr' ? 'en' : 'tr' }));
+
+/* ---------- interface ---------- */
+const sound = createAmbientSound();
+createCitySearch($('#search'), { store, id: 'main', onSelect: (city) => actions.selectCity(city, { view: 'explore' }) });
+createDiscover($('#discover'), ctx);
+createWeatherPanel($('#hero'), ctx);
+createTimeline($('#timeline'), ctx);
+createDetails($('#details'), ctx);
+createComparison($('#compare'), $('#compare-chart'), ctx);
+createFavorites($('#favorites'), ctx);
+createSettings({ ...ctx, sound });
+createAbout(ctx);
+createTelemetry($('#telemetry'), ctx);
+let scene = null;
+createGlobeControls($('#globe-tools'), { ...ctx, notify, getScene: () => scene });
+$('#locate').addEventListener('click', actions.locate);
+store.watch(['locating'], ({ locating }) => $('#locate').classList.toggle('is-busy', locating));
+
+/* ---------- views and routing ---------- */
+$$('.views [data-view]').forEach((b) => b.addEventListener('click', () => actions.setView(b.dataset.view)));
+$('.brand').addEventListener('click', (e) => {
+  e.preventDefault();
+  actions.setView('explore');
+});
+store.watch(['view'], ({ view, city, compare }) => {
+  $('#app').dataset.view = view;
+  $$('.views [data-view]').forEach((b) => (b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  $('#panel').hidden = view !== 'explore';
+  $('#details').hidden = view !== 'explore';
+  $('#timeline').hidden = view === 'compare';
+  $('#compare').hidden = $('#compare-chart').hidden = view !== 'compare';
+  $('#favorites').hidden = view !== 'favorites';
+  if (view === 'favorites') actions.loadFavorites();
+  if (view === 'compare') {
+    if (compare.length) actions.loadCompare();
+    else if (city) actions.addCompare(city);
+  }
+});
+store.watch(['weatherFailed'], ({ weatherFailed }) => $('#app').classList.toggle('has-failed', weatherFailed));
+store.watch(['view', 'city'], ({ view, city }) => {
+  const hash = buildHash(view, city);
+  if (city && hash !== location.hash) history[location.hash ? 'pushState' : 'replaceState'](null, '', hash);
+  document.title = city ? `${cityLabel(city, store.get().prefs.lang)} · Atmosphere Atlas` : 'Atmosphere Atlas';
+});
+const onRoute = () => {
+  const next = parseHash(location.hash);
+  if (next.city && !sameCity(next.city, store.get().city)) actions.selectCity(next.city, { view: next.view });
+  else actions.setView(next.view);
+};
+addEventListener('popstate', onRoute);
+addEventListener('hashchange', onRoute);
+
+/* ---------- weather mood: colours, canvas and sound follow the shown conditions ---------- */
+const effects = createWeatherEffects($('#sky'), { lowPower });
+store.watch(['prefs', 'reducedMotion'], (s) => effects.setMotion(motionAllowed(s)));
+store.watch(['prefs'], ({ prefs }) => sound.setVolume(prefs.volume));
+store.watch(['weather', 'previewTime', 'prefs', 'minute'], (s) => {
+  const c = selectConditions(s);
+  if (!c) return;
+  html.dataset.mood = s.prefs.autoMood ? c.look.mood : 'fixed';
+  const sun = sunState(c.day, c.time);
+  effects.set({ look: c.look, wind: c.wind, windDir: c.windDir, sunProgress: sun.kind === 'day' ? sun.progress : 0.5 });
+  sound.set({ look: c.look, wind: c.wind });
+  scene?.setAccent(accentColor());
+});
+const accentColor = () => getComputedStyle(html).getPropertyValue('--mood-accent').trim() || '#56b8ff';
+
+/* ---------- globe ---------- */
+const stacked = matchMedia('(max-width: 999px), (max-height: 599px)');
+
+/** Where the planet sits. Wide layout: canvas fills the window and Earth is centred in the free area. */
+function globeLayout() {
+  const stage = $('.stage').getBoundingClientRect();
+  if (stacked.matches) {
+    const { width, height } = stage;
+    return { width, height, x: width / 2, y: height * 0.52, radius: Math.min(width * 0.41, height * 0.4) };
+  }
+  const bar = $('.topbar').offsetHeight;
+  const strip = store.get().view === 'compare' ? $('#compare-chart') : $('#timeline');
+  const free = innerHeight - bar - strip.offsetHeight;
+  return { width: innerWidth, height: innerHeight, x: stage.width * 0.53, y: bar + free * 0.505, radius: Math.min(stage.width * 0.4, free * 0.455) };
+}
+
+function placeGlobe() {
+  const l = globeLayout();
+  const ghost = $('.globe-ghost');
+  ghost.style.width = ghost.style.height = `${l.radius * 2}px`;
+  ghost.style.transform = `translate(${l.x - l.radius}px, ${l.y - l.radius}px)`;
+  scene?.resize(l);
+  scene?.setPageScrolls(stacked.matches);
+}
+
+function markersFor({ view, city, compare, favorites, prefs }) {
+  const make = (c, role, color) => ({ key: `${role === 'dot' ? 'dot' : 'main'}:${c.id}`, city: c, role, color, label: cityLabel(c, prefs.lang), aria: t('globe.showCity', { city: cityLabel(c, prefs.lang) }) });
+  const main = view === 'compare' ? compare.map((c, i) => make(c, 'compare', COMPARE_COLORS[i])) : city ? [make(city, 'selected')] : [];
+  const taken = new Set(main.map((m) => String(m.city.id)));
+  const rest = [...favorites, ...CITY_POOL].filter((c) => !taken.has(String(c.id)) && taken.add(String(c.id)));
+  return [...main, ...rest.map((c) => make(c, 'dot'))];
+}
+
+function arcsFor({ view, compare }) {
+  if (view !== 'compare' || compare.length < 2) return [];
+  const pairs = compare.length === 2 ? [[0, 1]] : [[0, 1], [1, 2], [2, 0]];
+  return pairs.map(([a, b]) => ({ from: compare[a], to: compare[b], colors: [COMPARE_COLORS[a], COMPARE_COLORS[b]] }));
+}
+
+/** Centre of the compared cities on the sphere, so all of them have a chance to be visible. */
+function compareFocus(cities) {
+  const rad = Math.PI / 180;
+  const sum = cities.reduce((v, c) => {
+    const k = Math.cos(c.latitude * rad);
+    return [v[0] + k * Math.cos(c.longitude * rad), v[1] + k * Math.sin(c.longitude * rad), v[2] + Math.sin(c.latitude * rad)];
+  }, [0, 0, 0]);
+  if (Math.hypot(...sum) < 0.05) return cities[0];
+  return { latitude: Math.atan2(sum[2], Math.hypot(sum[0], sum[1])) / rad, longitude: Math.atan2(sum[1], sum[0]) / rad };
+}
+
+function aim({ view, city, compare }, options) {
+  if (view === 'compare' && compare.length > 1) scene?.flyTo(compareFocus(compare), { zoom: 1.02, ...options });
+  else if (city) scene?.flyTo(city, options);
+}
+
+function connectScene(next) {
+  scene = next;
+  const s = store.get();
+  store.set({ sceneKind: next.kind });
+  placeGlobe();
+  next.setMotion(motionAllowed(s));
+  next.setAccent(accentColor());
+  next.setMarkers(markersFor(s));
+  next.setArcs(arcsFor(s));
+  next.setLight(s.light);
+  next.setClouds(s.prefs.clouds);
+  next.setRotate(s.prefs.autoRotate);
+  next.reveal();
+  html.classList.add('globe-ready');
+  aim(s, { ms: 1700 });
+}
+
+const pick = (point) => actions.selectCity({ ...point, kind: 'point' }, { view: 'explore' });
+const select = (city) => actions.selectCity(city, { view: 'explore' });
+const useFlatMap = () => connectScene(createFlatMap($('#globe'), { onPick: pick, onSelect: select }));
+
+function hasWebGL() {
+  // ?renderer=2d forces the map, which makes the fallback easy to test.
+  if (new URLSearchParams(location.search).get('renderer') === '2d') return false;
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(gl);
+  } catch {
+    return false;
+  }
+}
+
+async function startGlobe() {
+  if (!hasWebGL()) return useFlatMap();
+  try {
+    // three.js and globe.gl load after the interface, which already shows live weather by then.
+    const { createGlobeScene } = await import('./globe/globeScene.js');
+    const s = store.get();
+    const next = await createGlobeScene($('#globe'), {
+      lowPower,
+      motion: motionAllowed(s),
+      start: s.city ?? DEFAULT_CITY,
+      onPick: pick,
+      onSelect: select,
+      onLost() {
+        scene?.destroy();
+        notify('toast.contextLost');
+        useFlatMap();
+      }
+    });
+    connectScene(next);
+  } catch (error) {
+    console.warn('3D globe unavailable, using the 2D map.', error);
+    $('#globe').replaceChildren();
+    useFlatMap();
+  }
+}
+
+store.watch(['city'], (s) => aim(s), { immediate: false });
+store.watch(['view', 'compare'], (s, changed) => {
+  // Wait for the new layout: the free area above the timeline or chart may have changed.
+  requestAnimationFrame(() => {
+    placeGlobe();
+    if (changed.includes('view') || s.view === 'compare') aim(store.get());
+  });
+}, { immediate: false });
+store.watch(['city', 'view', 'compare', 'favorites', 'prefs'], (s) => {
+  scene?.setMarkers(markersFor(s));
+}, { immediate: false });
+store.watch(['view', 'compare'], (s) => scene?.setArcs(arcsFor(s)), { immediate: false });
+store.watch(['prefs', 'reducedMotion'], (s) => {
+  scene?.setMotion(motionAllowed(s));
+  scene?.setClouds(s.prefs.clouds);
+}, { immediate: false });
+let rotating = store.get().prefs.autoRotate;
+store.watch(['prefs'], ({ prefs }) => {
+  if (prefs.autoRotate !== rotating) scene?.setRotate((rotating = prefs.autoRotate));
+});
+store.watch(['light'], ({ light }) => scene?.setLight(light), { immediate: false });
+
+let resizeFrame = 0;
+new ResizeObserver(() => {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(placeGlobe);
+}).observe($('.stage'));
+addEventListener('resize', () => {
+  cancelAnimationFrame(resizeFrame);
+  resizeFrame = requestAnimationFrame(placeGlobe);
+});
+
+/* ---------- clocks and refresh ---------- */
+const beat = () => store.set({ minute: Math.floor(Date.now() / 60000), hour: Math.floor(Date.now() / 3600000) });
+beat();
+setInterval(() => {
+  if (document.hidden) return;
+  beat();
+  actions.refreshIfOld();
+}, 15000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  beat();
+  actions.refreshIfOld();
+});
+addEventListener('online', () => {
+  notify('toast.online');
+  actions.refresh({ silent: true });
+});
+
+/* ---------- go ---------- */
+actions.selectCity(route.city ?? sanitizeCity(readJson('last-city')) ?? DEFAULT_CITY, { view: route.view });
+placeGlobe();
+startGlobe();
+setTimeout(() => document.body.classList.remove('intro'), 1900);
+
+// The system asked for less motion: say so once, because this page is mostly about motion.
+if (reduced.matches && store.get().prefs.animations === null && !readJson('motion-note')) {
+  setTimeout(() => {
+    writeJson('motion-note', true);
+    notify('toast.motion', {}, { labelKey: 'toast.motionOn', run: () => actions.setPrefs({ animations: true }) });
+  }, 2500);
+}
