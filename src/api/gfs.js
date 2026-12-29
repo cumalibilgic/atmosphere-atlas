@@ -21,6 +21,21 @@ export const LAYERS = {
   precipitation: { fields: [['PRATE', 'surface']], convert: (kgPerSecond) => kgPerSecond * 3600 }
 };
 
+/**
+ * Pressure levels for the wind layer, with their usual height in km. A pressure level is a surface that
+ * rises and falls with the weather, so the heights are approximate by nature.
+ */
+export const WIND_LEVELS = { surface: null, 850: 1.5, 700: 3, 500: 5.5, 250: 10.4, 100: 16.2 };
+/** Below this pressure no ground on Earth reaches the level (Everest's summit is near 330 hPa). */
+const ABOVE_ALL_GROUND = 300;
+
+const windFields = (level) => [['UGRD', `${level} mb`], ['VGRD', `${level} mb`]];
+
+/** Where the ground stands above a pressure level the model only extrapolates. Those points become missing. */
+export function maskGround(grids, surfacePressure, level) {
+  return grids.map((values) => values.map((v, i) => (surfacePressure[i] / 100 >= level ? v : NaN)));
+}
+
 const pad = (n, width = 2) => String(n).padStart(width, '0');
 
 /** The run that should be online by now and the forecast hour closest to the present. */
@@ -58,15 +73,21 @@ async function request(url, signal, headers) {
 const cache = new Map();
 
 /**
- * @returns {Promise<{ layer: string, run: number, valid: number, width: number, height: number, lon0: number, step: number, data: Float32Array[] }>}
+ * @param {string} layer
+ * @param {{ level?: string }} [options] `level` is a key of WIND_LEVELS and only matters for wind
+ * @returns {Promise<{ layer: string, level: string, run: number, valid: number, width: number, height: number, lon0: number, step: number, data: Float32Array[] }>}
  */
-export async function fetchLayer(layer, { signal, now = Date.now() } = {}) {
-  const { fields, convert } = LAYERS[layer];
+export async function fetchLayer(layer, { signal, now = Date.now(), level = 'surface' } = {}) {
+  const { convert } = LAYERS[layer];
+  const aloft = layer === 'wind' && level !== 'surface';
+  if (aloft && !(level in WIND_LEVELS)) throw new ApiError('badRequest', `unknown level ${level}`);
+  const masked = aloft && Number(level) > ABOVE_ALL_GROUND;
+  const fields = aloft ? [...windFields(level), ...(masked ? [['PRES', 'surface']] : [])] : LAYERS[layer].fields;
   let failure;
   // A run is occasionally late; the one before it is then the newest complete one.
   for (let back = 0; back < 2; back++) {
     const { run, valid, url } = pickRun(now, back);
-    const key = `${layer}|${url}`;
+    const key = `${layer}|${level}|${url}`;
     if (cache.has(key)) return cache.get(key);
     try {
       const index = await (await request(`${url}.idx`, signal)).text();
@@ -81,7 +102,9 @@ export async function fetchLayer(layer, { signal, now = Date.now() } = {}) {
         })
       );
       const { width, height, lon0, step } = grids[0];
-      const result = { layer, run, valid, width, height, lon0, step, data: grids.map((g) => g.values.map(convert)) };
+      let data = grids.slice(0, masked ? 2 : undefined).map((g) => g.values.map(convert));
+      if (masked) data = maskGround(data, grids[2].values, Number(level));
+      const result = { layer, level, run, valid, width, height, lon0, step, data };
       if (cache.size > 7) cache.delete(cache.keys().next().value);
       cache.set(key, result);
       return result;

@@ -14,6 +14,8 @@ export function traceWind(field, { lines, points = 26 }) {
   const next = random(7);
   const position = new Float32Array(lines * (points - 1) * 6);
   const look = new Float32Array(lines * (points - 1) * 6); // place on the line, phase, speed
+  // Winds aloft are several times faster; shorter steps keep their lines about as long as at the surface.
+  const reach = field.level && field.level !== 'surface' ? 0.009 : 0.022; // degrees per km/h
   let p = 0;
   let q = 0;
   for (let l = 0; l < lines; l++) {
@@ -25,6 +27,7 @@ export function traceWind(field, { lines, points = 26 }) {
       const u = sampleGrid(field, field.data[0], latitude, longitude);
       const v = sampleGrid(field, field.data[1], latitude, longitude);
       const speed = Math.hypot(u, v);
+      if (Number.isNaN(speed)) break; // the ground reaches above this level
       const k = Math.cos(latitude * RAD);
       const here = [k * Math.sin(longitude * RAD), Math.sin(latitude * RAD), k * Math.cos(longitude * RAD), i / (points - 1), phase, speed];
       if (previous) {
@@ -36,12 +39,12 @@ export function traceWind(field, { lines, points = 26 }) {
         }
       }
       previous = here;
-      // Length grows with speed; 0.022 degrees per km/h keeps gales readable, not tangled.
-      latitude = Math.max(-88, Math.min(88, latitude + v * 0.022));
-      longitude += (u * 0.022) / Math.max(0.08, k);
+      // Length grows with speed, within limits that keep gales readable, not tangled.
+      latitude = Math.max(-88, Math.min(88, latitude + v * reach));
+      longitude += (u * reach) / Math.max(0.08, k);
     }
   }
-  return { position, look };
+  return { position: position.subarray(0, p), look: look.subarray(0, q) };
 }
 
 export function createWindLines(field, radius, uniforms, lines) {
