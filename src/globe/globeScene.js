@@ -1,7 +1,10 @@
 import Globe from 'globe.gl';
-import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, Points, RepeatWrapping, ShaderMaterial, SphereGeometry, SRGBColorSpace, TextureLoader, Vector3 } from 'three';
-import { createBeamMaterial, createEarthMaterials } from './earthMaterial.js';
+import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, Points, RedFormat, RepeatWrapping, RGBAFormat, ShaderMaterial, SphereGeometry, SRGBColorSpace, Texture, TextureLoader, Vector3 } from 'three';
+import { createCameraRig } from './cameraRig.js';
+import { createBeamMaterial, createEarthMaterials, SHELL } from './earthMaterial.js';
+import { paintLayer } from './layerStyles.js';
 import { createMarkerElement, updateMarkerElement } from './markers.js';
+import { createWindLines } from './windField.js';
 import { addTask, animate } from '../app/ticker.js';
 import { subsolarPoint } from '../utils/solar.js';
 
@@ -35,6 +38,9 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
   const scene = globe.scene();
   const camera = globe.camera();
   const controls = globe.controls();
+  const blank = new DataTexture(new Uint8Array(4), 1, 1);
+  blank.needsUpdate = true;
+  uniforms.uLayer.value = blank; // the shader always has something to sample
   camera.near = 1; // globe.gl's 0.05 wastes depth precision and lets thin layers flicker
   camera.updateProjectionMatrix();
   scene.children.filter((o) => o.isLight).forEach((l) => scene.remove(l)); // shaders do the lighting
@@ -46,26 +52,37 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
   /* ---------- layers ---------- */
   const passive = (mesh) => Object.assign(mesh, { raycast: () => {} });
   const segments = lowPower ? 64 : 96;
-  const cloudMesh = passive(new Mesh(new SphereGeometry(RADIUS * 1.007, segments, segments), clouds));
+  const cloudMesh = passive(new Mesh(new SphereGeometry(RADIUS * 1.004, segments, segments), clouds));
   cloudMesh.rotation.y = -Math.PI / 2; // same orientation three-globe gives its sphere
-  const haloMesh = passive(new Mesh(new SphereGeometry(RADIUS * 1.25, 64, 64), halo));
+  const haloMesh = passive(new Mesh(new SphereGeometry(RADIUS * SHELL, 128, 96), halo));
   const stars = passive(createStars(lowPower ? 900 : 2200));
   const beamMaterial = createBeamMaterial();
-  const beamGeometry = new CylinderGeometry(0.1, 0.28, 1, 8, 1, true).translate(0, 0.5, 0);
+  const beamGeometry = new CylinderGeometry(0.05, 0.16, 1, 8, 1, true).translate(0, 0.5, 0);
   const beam = passive(new Mesh(beamGeometry, beamMaterial));
-  beam.scale.set(1, 24, 1);
+  beam.scale.set(1, 13, 1);
   beam.visible = false;
   scene.add(stars, haloMesh, cloudMesh, beam);
 
   /* ---------- textures: small set first, sharper set afterwards ---------- */
   const loader = new TextureLoader();
-  const load = async (name, srgb = false) => {
-    const t = await loader.loadAsync(textureUrl(name));
-    t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
+  /** Decoded off the main thread where possible. Masks use one channel: a quarter of the GPU memory. */
+  const load = async (name, colour = false) => {
+    let t;
+    try {
+      const response = await fetch(textureUrl(name));
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      t = new Texture(await createImageBitmap(await response.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
+      t.flipY = false; // the bitmap is already turned
+    } catch {
+      t = await loader.loadAsync(textureUrl(name));
+    }
+    t.colorSpace = colour ? SRGBColorSpace : NoColorSpace;
+    if (!colour) t.format = RedFormat;
     t.wrapS = RepeatWrapping;
     t.minFilter = LinearMipmapLinearFilter;
     t.magFilter = LinearFilter;
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    t.needsUpdate = true;
     return t;
   };
   const [day, night, relief, cloudMap] = await Promise.all([load('earth-day-2k.webp', true), load('earth-night-2k.webp'), load('earth-relief.webp'), load('earth-clouds.webp')]);
@@ -75,15 +92,20 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
   uniforms.uClouds.value = cloudMap;
 
   let disposed = false;
+  // Without motion the picture stands still, so frames are drawn only for a while after a change.
+  let busyUntil = Infinity;
+  const wake = (ms = 1500) => (busyUntil = performance.now() + ms);
   const sharpen = async () => {
     if (lowPower || coarse || renderer.capabilities.maxTextureSize < 4096) return;
     try {
       const [d, n] = await Promise.all([load('earth-day-4k.webp', true), load('earth-night-4k.webp')]);
       if (disposed) return [d, n].forEach((t) => t.dispose());
+      [d, n].forEach((t) => renderer.initTexture(t)); // upload before the swap, not during a flight
       uniforms.uDay.value = d;
       uniforms.uNight.value = n;
       day.dispose();
       night.dispose();
+      wake();
     } catch {
       /* the 2k textures are already on screen */
     }
@@ -97,6 +119,7 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
     const { x, y, z } = globe.getCoords(p.latitude, p.longitude, 0);
     sunTarget.set(x, y, z).normalize();
     uniforms.uSun.value.copy(sunTarget);
+    wake();
   };
   updateSun();
   const sunTimer = setInterval(updateSun, 60000);
@@ -107,77 +130,60 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
   let motionOn = motion;
   let rotateOn = false;
   let holdUntil = 0;
-  let cancelFlight = null;
+  let spin = 0; // current rotation speed, eased towards its target
 
   controls.enablePan = false;
   controls.enableDamping = true;
-  controls.dampingFactor = 0.07;
+  controls.dampingFactor = 0.055;
   controls.zoomToCursor = false;
-  controls.autoRotateSpeed = 0.32;
   controls.minDistance = RADIUS * 1.35;
   controls.maxDistance = RADIUS * 7;
+
+  const rig = createCameraRig({ read: () => globe.pointOfView(), write: (pov) => globe.pointOfView(pov), limits: [0.38, 5.8] });
 
   /** Camera altitude at which the planet's limb is `radius` CSS pixels from its centre. */
   const altitudeFor = (radius, height) => 1 / Math.sin(Math.atan((radius / (height / 2)) * FOV_TAN)) - 1;
 
   function resize(next) {
     const first = layout.width === 1;
+    if (!first && ['width', 'height', 'x', 'y', 'radius'].every((k) => Math.abs(layout[k] - next[k]) < 0.5)) return;
     const ratio = first ? 1 : globe.pointOfView().altitude / home;
+    const flying = rig.flying;
     layout = next;
     applyRatio();
     globe.width(next.width).height(next.height).globeOffset([next.x - next.width / 2, next.y - next.height / 2]);
     home = Math.max(0.6, altitudeFor(next.radius, next.height));
-    const pov = first ? { lat: start.latitude * 0.6, lng: start.longitude - 38 } : globe.pointOfView();
-    globe.pointOfView({ lat: pov.lat, lng: pov.lng, altitude: home * (first && motionOn ? 1.35 : ratio) });
+    if (first) rig.jump({ lat: start.latitude * 0.6, lng: start.longitude - 46, altitude: home * (motionOn ? 1.5 : 1) });
+    else if (!flying) rig.jump({ altitude: home * ratio });
   }
 
-  /** Orbital move: shortest way round, easing out to a slightly higher orbit on long trips. */
-  function flyTo({ latitude, longitude }, { zoom = 0.86, ms = 1400 } = {}) {
-    cancelFlight?.();
-    const from = globe.pointOfView();
-    const dLng = ((((longitude - from.lng) % 360) + 540) % 360) - 180;
+  /** Cinematic approach: rise, turn the short way round, then descend towards the city. */
+  function flyTo({ latitude, longitude }, { zoom = coarse ? 0.9 : 0.84, ms } = {}) {
     // Keep the city slightly above the centre so its label and beam have room.
     const lat = Math.max(-72, Math.min(72, latitude - Math.sign(latitude) * 6));
-    const dLat = lat - from.lat;
-    const altitude = home * zoom;
-    const lift = Math.min(0.55, Math.hypot(dLng, dLat) / 260) * home;
+    const pov = { lat, lng: longitude, altitude: home * zoom };
     holdUntil = performance.now() + 25000;
-    syncRotation();
-    if (!motionOn) {
-      globe.pointOfView({ lat, lng: longitude, altitude });
-      return;
-    }
-    cancelFlight = animate(
-      ms,
-      (t) => {
-        const k = ease(t);
-        globe.pointOfView({
-          lat: from.lat + dLat * k,
-          lng: from.lng + dLng * k,
-          altitude: from.altitude + (altitude - from.altitude) * k + Math.sin(Math.PI * k) * lift
-        });
-      },
-      () => (cancelFlight = null)
-    );
+    if (motionOn) rig.flyTo(pov, { ms, lift: 0.38 });
+    else rig.jump(pov);
   }
 
   function zoomBy(factor) {
-    cancelFlight?.();
-    const from = globe.pointOfView().altitude;
-    const to = Math.max(0.36, Math.min(5.8, from * factor));
-    if (!motionOn) return globe.pointOfView({ altitude: to });
-    cancelFlight = animate(320, (t) => globe.pointOfView({ altitude: from + (to - from) * (1 - (1 - t) ** 3) }), () => (cancelFlight = null));
+    holdUntil = Math.max(holdUntil, performance.now() + 9000);
+    if (motionOn) rig.zoomTo(factor);
+    else rig.jump({ altitude: Math.max(0.38, Math.min(5.8, globe.pointOfView().altitude * factor)) });
   }
 
-  const syncRotation = () => {
-    controls.autoRotate = rotateOn && motionOn && !cancelFlight && performance.now() > holdUntil;
+  const steerRotation = (dt) => {
+    const wanted = rotateOn && motionOn && !rig.active && performance.now() > holdUntil ? 0.3 : 0;
+    // Starts over about two seconds; stops faster, because stopping answers a visitor.
+    spin += (wanted - spin) * (1 - Math.exp(-dt / (wanted ? 1400 : 260)));
+    controls.autoRotate = spin > 0.004;
+    controls.autoRotateSpeed = spin;
   };
-  const rotationTimer = setInterval(syncRotation, 1000);
   controls.addEventListener('start', () => {
-    cancelFlight?.();
-    cancelFlight = null;
+    rig.release();
     holdUntil = Infinity;
-    syncRotation();
+    spin = 0;
     onUserMove?.();
   });
   controls.addEventListener('end', () => {
@@ -187,9 +193,16 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
   // In the stacked (scrolling) layout a vertical swipe or a plain wheel must scroll the page.
   let pageScrolls = false;
   const onWheel = (e) => {
-    if (pageScrolls && !e.ctrlKey) e.stopPropagation();
+    e.stopPropagation();
+    if (pageScrolls && !e.ctrlKey) return;
+    // OrbitControls zooms in steps; the rig turns the same input into one glide.
+    e.preventDefault();
+    const pixels = e.deltaY * (e.deltaMode === 1 ? 32 : 1);
+    zoomBy(Math.exp(Math.max(-240, Math.min(240, pixels)) * (e.ctrlKey ? 0.006 : 0.0013)));
   };
-  host.addEventListener('wheel', onWheel, { capture: true, passive: true });
+  host.addEventListener('wheel', onWheel, { capture: true, passive: false });
+  const onPointer = () => wake();
+  ['pointerdown', 'pointermove', 'pointerup'].forEach((type) => host.addEventListener(type, onPointer, { capture: true, passive: true }));
 
   /* ---------- markers, rings, arcs ---------- */
   let markers = [];
@@ -207,10 +220,10 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
     .ringLat((m) => m.city.latitude)
     .ringLng((m) => m.city.longitude)
     .ringAltitude(0.009)
-    .ringColor((m) => (t) => fade(m.color ?? accent, (1 - t) ** 1.6 * 0.75))
-    .ringMaxRadius(4.2)
-    .ringPropagationSpeed(1.5)
-    .ringRepeatPeriod(2100)
+    .ringColor((m) => (t) => fade(m.color ?? accent, (1 - t) ** 1.6 * 0.5))
+    .ringMaxRadius(3)
+    .ringPropagationSpeed(0.9)
+    .ringRepeatPeriod(3300)
     .arcStartLat((a) => a.from.latitude)
     .arcStartLng((a) => a.from.longitude)
     .arcEndLat((a) => a.to.latitude)
@@ -251,18 +264,61 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
     if (!motionOn) grow.value = 1;
     else {
       grow.value = 0;
-      setTimeout(() => animate(900, (t) => (grow.value = 1 - (1 - t) ** 3)), 900);
+      setTimeout(() => animate(1100, (t) => (grow.value = 1 - (1 - t) ** 3)), 1500);
     }
+  }
+
+  /* ---------- global data layer ---------- */
+  let wind = null;
+  let layerTicket = 0;
+  let decorativeClouds = true;
+  const dropWind = () => {
+    if (!wind) return;
+    scene.remove(wind);
+    wind.geometry.dispose();
+    wind.material.dispose();
+    wind = null;
+  };
+  const dropLayer = () => {
+    dropWind();
+    if (uniforms.uLayer.value !== blank) uniforms.uLayer.value.dispose();
+    uniforms.uLayer.value = blank;
+  };
+  // Invented clouds must not mix with measured or modelled fields, so they leave while one is shown.
+  const syncClouds = (layered) => tween(uniforms.uCloudOn, decorativeClouds && !layered ? 1 : 0);
+
+  /** @param {object|null} field a result of fetchLayer */
+  function setLayer(field) {
+    const ticket = ++layerTicket;
+    syncClouds(Boolean(field));
+    const show = () => {
+      if (ticket !== layerTicket || disposed) return;
+      dropLayer();
+      if (!field) return;
+      const texture = new DataTexture(paintLayer(field), field.width, field.height, RGBAFormat);
+      Object.assign(texture, { colorSpace: SRGBColorSpace, wrapS: RepeatWrapping, minFilter: LinearFilter, magFilter: LinearFilter, needsUpdate: true });
+      uniforms.uLayer.value = texture;
+      uniforms.uLayerDim.value = field.layer === 'cloud' ? 0.1 : 1; // clouds lie above the terrain, maps lie on it
+      if (field.layer === 'wind') scene.add((wind = createWindLines(field, RADIUS, uniforms, lowPower ? 1500 : coarse ? 2400 : 4200)));
+      tween(uniforms.uLayerMix, 1);
+    };
+    if (uniforms.uLayerMix.value < 0.01) show();
+    else tween(uniforms.uLayerMix, 0, 380, show);
   }
 
   /* ---------- per-frame work and adaptive quality ---------- */
   let slow = 0;
   let shift = 0;
   const stopFrame = addTask((dt) => {
+    rig.step(dt);
+    steerRotation(dt);
     if (motionOn) {
-      shift += dt * 0.0000011;
+      shift += dt * 0.0000008;
       uniforms.uCloudShift.value = shift;
+      if (wind) uniforms.uTime.value = (uniforms.uTime.value + dt / 1000) % 3600;
     }
+    if (rig.active) wake();
+    pauseWhenIdle();
     // Persistently long frames lower the render resolution once or twice instead of stuttering on.
     slow = dt > 30 ? slow + 1 : Math.max(0, slow - 2);
     if (slow > 90 && maxRatio > 0.85) {
@@ -280,23 +336,43 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
     lostTimer = setTimeout(onLost, 4000); // give the browser a chance to restore it first
   });
   canvas.addEventListener('webglcontextrestored', () => clearTimeout(lostTimer));
-  const onVisibility = () => (document.hidden ? globe.pauseAnimation() : globe.resumeAnimation());
-  document.addEventListener('visibilitychange', onVisibility);
-
-  const tween = (uniform, to, ms = 700) => {
-    const from = uniform.value;
-    if (motionOn) animate(ms, (t) => (uniform.value = from + (to - from) * ease(t)));
-    else uniform.value = to;
+  // No frames for a hidden tab, and none for a planet that has been scrolled off a phone screen.
+  let onScreen = true;
+  let paused = false;
+  const pauseWhenIdle = () => {
+    const stop = document.hidden || !onScreen || (!motionOn && performance.now() > busyUntil);
+    if (stop === paused) return;
+    paused = stop;
+    if (stop) globe.pauseAnimation();
+    else globe.resumeAnimation();
   };
+  document.addEventListener('visibilitychange', pauseWhenIdle);
+  const screenWatcher = new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting;
+    pauseWhenIdle();
+  });
+  screenWatcher.observe(host);
 
-  return {
+  const running = new Map();
+  function tween(uniform, to, ms = 700, done) {
+    running.get(uniform)?.(); // a newer change replaces the older one
+    running.delete(uniform);
+    const from = uniform.value;
+    if (motionOn) running.set(uniform, animate(ms, (t) => (uniform.value = from + (to - from) * ease(t)), done));
+    else {
+      uniform.value = to;
+      done?.();
+    }
+  }
+
+  const api = {
     kind: '3d',
     resize,
-    reveal: () => tween(uniforms.uReveal, 1, 900),
+    reveal: () => tween(uniforms.uReveal, 1, 1400),
     flyTo,
     zoomBy,
     reset(city) {
-      flyTo(city, { zoom: 1, ms: 1000 });
+      flyTo(city, { zoom: 1 });
     },
     setMarkers,
     setArcs(arcs) {
@@ -305,12 +381,11 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
     setRotate(on) {
       rotateOn = on;
       holdUntil = 0;
-      syncRotation();
     },
     setMotion(on) {
       motionOn = on;
+      uniforms.uWindFlow.value = on ? 1 : 0;
       updateRings();
-      syncRotation();
     },
     setAccent(color) {
       accent = color;
@@ -324,7 +399,11 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
       tween(uniforms.uForceDay, mode === 'day' ? 1 : 0);
       tween(uniforms.uForceNight, mode === 'night' ? 1 : 0);
     },
-    setClouds: (on) => tween(uniforms.uCloudOn, on ? 1 : 0),
+    setClouds(on) {
+      decorativeClouds = on;
+      syncClouds(uniforms.uLayer.value !== blank);
+    },
+    setLayer,
     setPageScrolls(on) {
       pageScrolls = on;
       canvas.style.touchAction = on ? 'pan-y' : 'none';
@@ -332,11 +411,14 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
     destroy() {
       disposed = true;
       clearInterval(sunTimer);
-      clearInterval(rotationTimer);
       clearTimeout(lostTimer);
-      cancelFlight?.();
+      running.forEach((stop) => stop());
+      screenWatcher.disconnect();
+      dropLayer();
+      blank.dispose();
       stopFrame();
-      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('visibilitychange', pauseWhenIdle);
+      ['pointerdown', 'pointermove', 'pointerup'].forEach((type) => host.removeEventListener(type, onPointer, { capture: true }));
       host.removeEventListener('wheel', onWheel, { capture: true });
       ['uDay', 'uNight', 'uRelief', 'uClouds'].forEach((k) => uniforms[k].value?.dispose());
       [cloudMesh, haloMesh, stars, beam].forEach((m) => {
@@ -350,6 +432,15 @@ export async function createGlobeScene(host, { lowPower, motion, start, onPick, 
       host.replaceChildren();
     }
   };
+  // Every call from outside may change the picture.
+  for (const [name, run] of Object.entries(api)) {
+    if (typeof run !== 'function' || name === 'destroy') continue;
+    api[name] = (...args) => {
+      wake();
+      return run.apply(api, args);
+    };
+  }
+  return api;
 }
 
 const fade = (color, alpha) => {

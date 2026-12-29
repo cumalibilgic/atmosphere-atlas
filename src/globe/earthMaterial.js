@@ -6,6 +6,9 @@ import { BackSide, Color, CustomBlending, DoubleSide, OneFactor, ShaderMaterial,
  */
 const GLOW = { transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor };
 
+/** Outer edge of the drawn atmosphere, in planet radii. Real air would be a third of this. */
+export const SHELL = 1.052;
+
 /** Shaders for the planet. All lighting is done in world space against one sun direction. */
 const VERT = /* glsl */ `
   varying vec2 vUv;
@@ -19,13 +22,37 @@ const VERT = /* glsl */ `
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
 
+/**
+ * Shared light model. `mu` is the cosine of the sun's zenith angle at a point on the ground.
+ * Sunlight crosses about 1 air mass at noon and about 38 at the horizon; blue is lost first, which
+ * is what turns the terminator amber instead of simply dark.
+ */
+const LIGHT = /* glsl */ `
+  const vec3 BETA = vec3(0.036, 0.086, 0.205);
+  float airMass(float mu) {
+    float c = max(mu, 0.0);
+    return 1.0 / (c + 0.026 + 0.1 * exp(-c * 16.0) * 0.12);
+  }
+  vec3 sunlight(float mu) {
+    // The sun is a disc and the air bends light, so the edge of day is soft.
+    return exp(-BETA * airMass(mu)) * smoothstep(-0.085, 0.06, mu);
+  }
+  float grain(vec2 p) {
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))) - 0.5;
+  }
+  vec3 film(vec3 c) {
+    // Gentle shoulder: highlights roll off instead of clipping to flat white.
+    return c * (1.0 + c * 0.12) / (1.0 + c * 0.62);
+  }`;
+
 const SURFACE = /* glsl */ `
-  uniform sampler2D uDay, uNight, uRelief, uClouds;
+  uniform sampler2D uDay, uNight, uRelief, uClouds, uLayer;
   uniform vec3 uSun, uAmbient;
   uniform vec2 uTexel;
-  uniform float uForceDay, uForceNight, uCloudOn, uCloudShift, uReveal;
+  uniform float uForceDay, uForceNight, uCloudOn, uCloudShift, uReveal, uLayerMix, uLayerDim;
   varying vec2 vUv;
   varying vec3 vN, vW;
+  ${LIGHT}
 
   float gridLine(float coord, float stepDeg) {
     float g = coord / stepDeg;
@@ -44,49 +71,64 @@ const SURFACE = /* glsl */ `
     vec3 north = cross(n, east);
     float dx = texture2D(uRelief, vUv + vec2(uTexel.x, 0.0)).r - texture2D(uRelief, vUv - vec2(uTexel.x, 0.0)).r;
     float dy = texture2D(uRelief, vUv + vec2(0.0, uTexel.y)).r - texture2D(uRelief, vUv - vec2(0.0, uTexel.y)).r;
-    vec3 bumped = normalize(n - (east * dx + north * dy) * 2.6 * land);
+    vec3 bumped = normalize(n - (east * dx + north * dy) * 2.2 * land);
 
-    float sunGeo = dot(n, uSun);
-    float dayAmount = smoothstep(-0.14, 0.16, sunGeo);
-    dayAmount = mix(mix(dayAmount, 1.0, uForceDay), 0.0, uForceNight);
-
-    vec3 day = texture2D(uDay, vUv).rgb;
-    // Pull the very dark Blue Marble oceans up a little so they read as water, not as a hole.
-    day = mix(day * 1.12 + vec3(0.006, 0.022, 0.045), day * 1.18, land);
+    // The day and night buttons replace the real sun by a lamp near the viewer, or by none.
     vec3 key = normalize(mix(uSun, view + vec3(0.0, 0.35, 0.0), uForceDay));
-    float diffuse = max(dot(bumped, key), 0.0);
-    float cloud = texture2D(uClouds, vUv + vec2(uCloudShift + 0.0016, 0.0012)).r * uCloudOn;
-    float light = (0.10 + 1.18 * pow(diffuse, 0.82)) * (1.0 - 0.42 * cloud);
-    // Longer path through the air near the terminator: warmer light.
-    vec3 sunTint = mix(vec3(1.0, 0.58, 0.34), vec3(1.0, 0.985, 0.955), smoothstep(0.0, 0.34, mix(sunGeo, 1.0, uForceDay)));
-    vec3 lit = day * light * sunTint;
+    float mu = mix(mix(dot(n, uSun), 0.3 + 0.7 * dot(n, key), uForceDay), -0.7, uForceNight);
+    vec3 sun = sunlight(mu);
+    float twilight = smoothstep(-0.26, 0.12, mu);
+    float facing = max(dot(n, view), 0.0);
 
+    vec3 ground = texture2D(uDay, vUv).rgb;
+    // Blue Marble oceans are almost black: lift them so they read as deep water, not as a hole.
+    // Squeezing their range also hides the hard steps the source image has between depths.
+    ground = mix(ground * 0.62 + vec3(0.004, 0.020, 0.046), ground * 1.06, land);
+    float cloud = texture2D(uClouds, vUv + vec2(uCloudShift + 0.0014, 0.0010)).r * uCloudOn;
+    float shade = 1.0 - 0.5 * smoothstep(0.15, 0.8, cloud);
+
+    float diffuse = max(dot(bumped, key), 0.0) * (1.0 - uForceNight);
+    vec3 color = ground * (sun * diffuse * 3.1 * shade + vec3(0.10, 0.17, 0.30) * twilight * 0.30);
+
+    // Sun glitter: a tight core on smooth water inside a wide, faint sheen on waves.
     vec3 halfway = normalize(key + view);
-    float glint = pow(max(dot(n, halfway), 0.0), 110.0) * (1.0 - land) * 0.15 * (1.0 - cloud) * (1.0 - 0.8 * uForceDay);
-    lit += vec3(1.0, 0.86, 0.66) * glint;
+    float nh = max(dot(n, halfway), 0.0);
+    vec3 glitter = vec3(1.0, 0.95, 0.86) * pow(nh, 420.0) * 0.34 + vec3(0.42, 0.68, 1.0) * pow(nh, 40.0) * 0.045;
+    color += sun * glitter * (1.0 - land) * shade * (1.0 - 0.85 * uForceDay) * (1.0 - uForceNight);
 
+    // City lights come up through civil twilight. Dense centres turn whiter, suburbs stay amber.
     float lamps = texture2D(uNight, vUv).r;
-    vec3 night = day * vec3(0.055, 0.085, 0.16) + vec3(0.0025, 0.005, 0.012);
-    night += vec3(1.0, 0.71, 0.38) * (lamps * 1.5 + pow(lamps, 3.0) * 1.2) * (1.0 - 0.45 * cloud);
-
-    vec3 color = mix(night, lit, dayAmount);
+    float dark = 1.0 - smoothstep(-0.16, 0.015, mu);
+    vec3 lampColor = mix(vec3(1.0, 0.50, 0.17), vec3(1.0, 0.82, 0.55), smoothstep(0.15, 0.85, lamps));
+    color += lampColor * (pow(lamps, 1.7) * 1.35 + lamps * 0.05) * dark * (1.0 - 0.6 * smoothstep(0.1, 0.8, cloud)) * (0.35 + 0.65 * smoothstep(0.0, 0.5, facing));
+    // Moonlight and airglow keep the night side a place instead of a cut-out.
+    color += (ground * vec3(0.034, 0.052, 0.098) + vec3(0.0010, 0.0024, 0.0062)) * dark;
 
     // Scientific graticule: 15 degree grid, barely visible, fading at the poles.
     float lat = (vUv.y - 0.5) * 180.0;
     float lon = (vUv.x - 0.5) * 360.0;
     float grid = max(gridLine(lat, 15.0), gridLine(lon, 15.0) * step(abs(lat), 74.0));
-    float equator = 1.0 - smoothstep(0.0, 1.3, abs(lat) / fwidth(lat));
-    color += vec3(0.42, 0.66, 0.9) * (grid * 0.035 + equator * 0.05);
+    color += vec3(0.42, 0.66, 0.9) * grid * (0.010 + 0.022 * uLayerMix) * smoothstep(0.05, 0.4, facing);
 
-    // Air seen edge-on scatters blue on the day side, and orange along the terminator.
-    float rim = pow(1.0 - max(dot(n, view), 0.0), 3.2);
-    float scatter = mix(smoothstep(-0.32, 0.45, sunGeo), 0.8, uForceDay) * (1.0 - 0.9 * uForceNight);
-    vec3 air = mix(vec3(0.85, 0.42, 0.24), vec3(0.24, 0.56, 1.0), smoothstep(-0.12, 0.24, mix(sunGeo, 1.0, uForceDay)));
-    color += air * rim * (scatter * 0.72 + 0.05);
-    color += uAmbient * rim * 0.10;
+    // Global data layer: real light would hide half of it, so it is shaded only gently.
+    vec4 data = texture2D(uLayer, vUv);
+    float coast = 1.0 - abs(land * 2.0 - 1.0);
+    float slope = 1.0 + (1.5 * uLayerDim) * (dot(bumped, normalize(view + north * 0.6 - east * 0.6)) - dot(n, normalize(view + north * 0.6 - east * 0.6)));
+    float level = mix(mix(0.16, 0.36, uLayerDim), 0.72, smoothstep(-0.12, 0.25, mu)) * slope;
+    vec3 quiet = mix(vec3(dot(color, vec3(0.3, 0.55, 0.15))), color, 0.45) * 0.55 + vec3(0.002, 0.004, 0.009);
+    vec3 mapped = mix(mix(color, quiet, uLayerDim), data.rgb * level, data.a) + vec3(0.75, 0.86, 1.0) * coast * 0.09 * uLayerDim;
+    color = mix(color, mapped, uLayerMix);
 
-    gl_FragColor = vec4(color * uReveal, 1.0);
+    // Air between the camera and the ground: a longer path towards the limb, lit by the same sun.
+    float path = 1.0 / (facing + 0.13) - 0.75;
+    vec3 veil = 1.0 - exp(-BETA * path * 0.52);
+    vec3 airlight = sunlight(mu + 0.10) * 1.35 + vec3(0.03, 0.05, 0.10) * twilight;
+    color = color * (1.0 - veil * 0.85) + veil * airlight * vec3(0.52, 0.80, 1.0) * (1.0 - 0.35 * uLayerMix * uLayerDim);
+    color += mix(vec3(0.05, 0.09, 0.18), uAmbient, 0.12) * pow(1.0 - facing, 5.0) * 0.05;
+
+    gl_FragColor = vec4(film(color) * uReveal, 1.0);
     #include <colorspace_fragment>
+    gl_FragColor.rgb += grain(gl_FragCoord.xy) / 190.0; // hides 8-bit banding on the dark side
   }`;
 
 const CLOUDS = /* glsl */ `
@@ -95,40 +137,68 @@ const CLOUDS = /* glsl */ `
   uniform float uForceDay, uForceNight, uCloudOn, uCloudShift, uReveal;
   varying vec2 vUv;
   varying vec3 vN, vW;
+  ${LIGHT}
   void main() {
     vec3 n = normalize(vN);
-    float c = texture2D(uClouds, vUv + vec2(uCloudShift, 0.0)).r;
-    float s = dot(n, uSun);
-    float facing = max(dot(n, normalize(cameraPosition - vW)), 0.0);
-    float day = mix(mix(smoothstep(-0.12, 0.3, s), 0.35 + 0.65 * facing, uForceDay), 0.0, uForceNight);
-    vec3 tint = mix(vec3(1.0, 0.6, 0.42), vec3(1.0), smoothstep(0.0, 0.3, mix(s, 1.0, uForceDay)));
-    vec3 color = tint * day * 0.95 + vec3(0.012, 0.02, 0.04);
-    gl_FragColor = vec4(color, c * 0.8 * uCloudOn * uReveal * smoothstep(0.0, 0.25, facing));
+    vec3 view = normalize(cameraPosition - vW);
+    vec2 uv = vUv + vec2(uCloudShift, 0.0);
+    float c = texture2D(uClouds, uv).r;
+    if (c * uCloudOn < 0.02) discard;
+    vec3 key = normalize(mix(uSun, view + vec3(0.0, 0.35, 0.0), uForceDay));
+    float mu = mix(mix(dot(n, uSun), 0.3 + 0.7 * dot(n, key), uForceDay), -0.7, uForceNight);
+
+    // Relief: a cloud is darker where a denser one stands between it and the sun.
+    vec3 east = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5));
+    vec2 toSun = vec2(dot(key, east) / max(0.2, sqrt(1.0 - n.y * n.y)) * 0.5, dot(key, cross(n, east)));
+    float ahead = texture2D(uClouds, uv + toSun * 0.0042).r;
+    float relief = clamp(1.0 - (ahead - c) * 1.7, 0.5, 1.25);
+
+    float facing = max(dot(n, view), 0.0);
+    vec3 color = sunlight(mu + 0.03) * (0.25 + 0.75 * max(mu, 0.0)) * relief * 1.5;
+    color += vec3(0.09, 0.14, 0.24) * smoothstep(-0.22, 0.15, mu) * 0.55 + vec3(0.0035, 0.006, 0.012);
+    float body = smoothstep(0.03, 0.92, c);
+    float dark = 1.0 - smoothstep(-0.2, 0.04, mu);
+    float alpha = body * mix(0.86, 0.42, dark) * smoothstep(0.0, 0.22, facing);
+    gl_FragColor = vec4(film(color), alpha * uCloudOn * uReveal);
     #include <colorspace_fragment>
   }`;
 
 /**
- * Halo outside the limb. For each fragment we take the closest approach of the view ray to the
- * planet's centre: brightness decays exponentially with that height, like real air density.
+ * The thin shell outside the limb, integrated along the view ray: density falls exponentially with
+ * height, each sample is lit through its own air path and sits in the planet's shadow at night.
  */
 const HALO = /* glsl */ `
   uniform vec3 uSun, uAmbient;
   uniform float uRadius, uForceDay, uForceNight, uReveal;
   varying vec3 vW;
+  ${LIGHT}
+  const float TOP = ${SHELL.toFixed(3)};
   void main() {
+    vec3 ro = cameraPosition / uRadius;
     vec3 rd = normalize(vW - cameraPosition);
-    vec3 closest = cameraPosition + rd * dot(-cameraPosition, rd);
-    float height = max(length(closest) / uRadius - 1.0, 0.0);
-    float sun = dot(normalize(closest), uSun);
-    float lit = mix(smoothstep(-0.38, 0.5, sun), 0.85, uForceDay) * (1.0 - 0.88 * uForceNight);
-    float dense = exp(-height * 58.0);
-    float thin = exp(-height * 15.0);
-    vec3 blue = vec3(0.30, 0.62, 1.0);
-    vec3 dusk = vec3(0.95, 0.48, 0.28);
-    vec3 color = mix(dusk, blue, smoothstep(-0.16, 0.22, mix(sun, 1.0, uForceDay)));
-    vec3 glow = color * dense * 0.85 * lit + mix(vec3(0.10, 0.30, 0.78), uAmbient, 0.22) * thin * 0.42 * (lit * 0.92 + 0.08);
-    float edge = 1.0 - smoothstep(0.17, 0.235, height);
-    gl_FragColor = vec4(glow * edge * uReveal, 1.0);
+    float b = dot(ro, rd);
+    float d2 = dot(ro, ro) - b * b;
+    float half_ = sqrt(max(TOP * TOP - d2, 0.0));
+    float stepSize = 2.0 * half_ / 10.0;
+    vec3 sunDir = normalize(mix(uSun, -rd, uForceDay));
+    float angle = dot(rd, sunDir);
+    float rayleigh = 0.75 * (1.0 + angle * angle);
+    float mie = 0.09 / pow(1.21 - 0.9 * 2.0 * 0.58 * angle, 1.5);
+    vec3 sum = vec3(0.0);
+    float depth = 0.0;
+    for (int i = 0; i < 10; i++) {
+      vec3 p = ro + rd * (-b - half_ + (float(i) + 0.5) * stepSize);
+      float r = length(p);
+      float density = exp(-max(r - 1.0, 0.0) / 0.0066) * stepSize * 9.0;
+      depth += density;
+      float mu = mix(dot(p / r, sunDir), 0.55, uForceDay);
+      sum += density * sunlight(mu + 0.05) * exp(-BETA * depth * 1.6);
+    }
+    vec3 color = sum * (BETA * vec3(3.4, 4.6, 5.4) * rayleigh + vec3(1.0, 0.86, 0.72) * mie * 0.35 * (1.0 - uForceDay)) * (1.0 - uForceNight);
+    // Airglow: the faint line that still outlines the night side in photographs from orbit.
+    color += mix(vec3(0.10, 0.22, 0.42), uAmbient, 0.15) * depth * 0.018;
+    color *= smoothstep(TOP, TOP - 0.02, sqrt(d2));
+    gl_FragColor = vec4(film(color) * uReveal, 1.0);
     #include <colorspace_fragment>
   }`;
 
@@ -147,6 +217,11 @@ export function createEarthMaterials(radius) {
     uCloudOn: { value: 1 },
     uCloudShift: { value: 0 },
     uRadius: { value: radius },
+    uLayer: { value: null },
+    uLayerMix: { value: 0 },
+    uLayerDim: { value: 1 },
+    uTime: { value: 0 },
+    uWindFlow: { value: 1 },
     uReveal: { value: 0 }
   };
   const make = (fragmentShader, extra) => new ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader, ...extra });
@@ -173,7 +248,7 @@ export function createBeamMaterial() {
       uniform vec3 uColor;
       varying float vH;
       void main() {
-        gl_FragColor = vec4(mix(vec3(1.0), uColor, smoothstep(0.0, 0.35, vH)), pow(1.0 - vH, 1.7) * 0.95);
+        gl_FragColor = vec4(mix(vec3(1.0), uColor, smoothstep(0.0, 0.35, vH)), pow(1.0 - vH, 2.2) * 0.6);
         #include <colorspace_fragment>
       }`,
     ...GLOW,
