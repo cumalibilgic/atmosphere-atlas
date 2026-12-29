@@ -10,7 +10,8 @@ import { icon, setIcon, weatherIcon } from './icons.js';
 /** "Discover Earth": category menu plus the card that explains why a city was picked. */
 export function createDiscover(root, { store, actions }) {
   const toggle = el('button', { type: 'button', class: 'discover-toggle', 'aria-expanded': 'false', 'aria-controls': 'discover-menu' }, icon('compass'), el('span', { 'data-i18n': 'discover.open', text: t('discover.open') }));
-  const chips = Object.keys(CATEGORIES).map((c) => el('button', { type: 'button', class: 'chip', 'data-category': c, 'data-i18n': `discover.${c}`, text: t(`discover.${c}`), onclick: () => actions.discover(c) }));
+  const surprise = el('button', { type: 'button', class: 'surprise', 'data-i18n-title': 'discover.surprise', title: t('discover.surprise'), 'data-i18n-label': 'discover.surprise', 'aria-label': t('discover.surprise'), onclick: () => actions.discover('surprise') }, icon('dice'), el('span', { 'data-i18n': 'discover.surprise', text: t('discover.surprise') }));
+  const chips = Object.keys(CATEGORIES).filter((c) => c !== 'surprise').map((c) => el('button', { type: 'button', class: 'chip', 'data-category': c, 'data-i18n': `discover.${c}`, text: t(`discover.${c}`), onclick: () => actions.discover(c) }));
   const menu = el('div', { id: 'discover-menu', class: 'discover-menu', hidden: true }, ...chips);
 
   const art = el('span', { class: 'disc-icon' });
@@ -21,7 +22,7 @@ export function createDiscover(root, { store, actions }) {
   const next = el('button', { type: 'button', class: 'pill', onclick: () => actions.discover(store.get().discovery.category) });
   const close = el('button', { type: 'button', class: 'icon-btn small', 'data-i18n-label': 'common.close', 'aria-label': t('common.close'), onclick: () => actions.closeDiscovery() }, icon('close'));
   const card = el('div', { class: 'disc-card', role: 'status', hidden: true }, el('div', { class: 'disc-top' }, art, el('div', {}, title, place), close), text, scope, next);
-  root.append(toggle, menu, card);
+  root.append(el('div', { class: 'discover-row' }, toggle, surprise), menu, card);
 
   const setOpen = (open) => {
     menu.hidden = !open;
@@ -36,6 +37,7 @@ export function createDiscover(root, { store, actions }) {
 
   store.watch(['discovery', 'prefs'], ({ discovery: d, prefs }) => {
     chips.forEach((c) => c.setAttribute('aria-pressed', String(d?.category === c.dataset.category)));
+    surprise.classList.toggle('is-busy', d?.status === 'loading' && d.category === 'surprise');
     card.hidden = !d;
     root.classList.toggle('has-card', Boolean(d));
     if (!d) return;

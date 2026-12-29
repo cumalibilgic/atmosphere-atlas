@@ -1,6 +1,6 @@
 import { animate } from '../app/ticker.js';
 import { motionAllowed, selectConditions } from '../app/selectors.js';
-import { sameCity, formatCoords } from '../utils/city.js';
+import { sameCity } from '../utils/city.js';
 import { el, setText } from '../utils/dom.js';
 import { cityLabel, cityRegion } from '../utils/label.js';
 import { formatDate, formatTime, formatWeekday, wallNow } from '../utils/time.js';
@@ -12,12 +12,12 @@ import { icon, setIcon, weatherIcon } from './icons.js';
 export function createWeatherPanel(root, { store, actions }) {
   const name = el('h1', { class: 'city-name' });
   const region = el('p', { class: 'city-region' });
-  const coords = el('p', { class: 'city-coords' });
   const fav = el('button', { type: 'button', class: 'icon-btn fav', onclick: () => pop() }, icon('star'));
+  const compare = el('button', { type: 'button', class: 'icon-btn', 'data-i18n-label': 'panel.compareAdd', 'aria-label': t('panel.compareAdd'), 'data-i18n-title': 'panel.compareAdd', title: t('panel.compareAdd'), onclick: () => actions.addCompare(store.get().city) }, icon('compare'));
   const refresh = el('button', { type: 'button', class: 'icon-btn refresh', onclick: () => actions.refresh() }, icon('refresh'));
   const temp = el('span', { class: 'temp-value' });
   const unit = el('span', { class: 'temp-unit' });
-  const art = el('div', { class: 'hero-art' });
+  const art = el('span', { class: 'hero-art' });
   const condition = el('p', { class: 'condition' });
   const feels = el('p', { class: 'feels' });
   const high = el('dd');
@@ -35,13 +35,12 @@ export function createWeatherPanel(root, { store, actions }) {
     el('h2', { 'data-i18n': 'panel.errorTitle', text: t('panel.errorTitle') }), errorText,
     el('button', { type: 'button', class: 'pill solid', 'data-i18n': 'common.retry', text: t('common.retry'), onclick: () => actions.refresh() }));
   const body = el('div', { class: 'hero-body' },
-    el('div', { class: 'temp-row' }, el('p', { class: 'temp' }, temp, unit), art),
-    condition,
+    el('p', { class: 'temp' }, temp, unit),
+    el('div', { class: 'condition-row' }, art, condition),
     el('div', { class: 'feels-row' }, feels, el('dl', { class: 'range' }, el('div', {}, el('dt', { 'data-i18n': 'panel.high', text: t('panel.high') }), high), el('div', {}, el('dt', { 'data-i18n': 'panel.low', text: t('panel.low') }), low))));
 
   root.append(
-    el('div', { class: 'hero-head' }, el('div', { class: 'hero-place' }, name, region, coords), el('div', { class: 'hero-actions' }, fav, refresh)),
-    el('div', { class: 'local' }, clock, date),
+    el('div', { class: 'hero-head' }, el('div', { class: 'hero-place' }, name, region, el('div', { class: 'local' }, clock, date)), el('div', { class: 'hero-actions' }, fav, compare, refresh)),
     body, error, fresh, preview);
 
   function pop() {
@@ -88,8 +87,6 @@ export function createWeatherPanel(root, { store, actions }) {
     setText(name, cityLabel(city, prefs.lang));
     name.classList.toggle('long', name.textContent.length > 14);
     setText(region, cityRegion(city, prefs.lang));
-    // For an unnamed point the coordinates already are the title.
-    setText(coords, city.kind === 'point' ? '' : formatCoords(city, prefs.lang));
 
     const saved = s.favorites.some((f) => sameCity(f, city));
     fav.setAttribute('aria-pressed', String(saved));

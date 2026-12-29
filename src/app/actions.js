@@ -153,6 +153,7 @@ export function createActions(store, notify) {
       if (!city) return;
       if (compare.some((c) => sameCity(c, city))) return notify('compare.duplicate', { city });
       if (compare.length >= MAX_COMPARE) return notify('compare.full');
+      if (store.get().view !== 'compare') notify('compare.added', { city }, { labelKey: 'nav.compare', run: () => actions.setView('compare') });
       return actions.setCompare([...compare, city]);
     },
     removeCompare: (city) => actions.setCompare(store.get().compare.filter((c) => !sameCity(c, city))),
