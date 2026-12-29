@@ -16,9 +16,10 @@ const hex = (value) => {
  * same shader with other numbers, weather changes by easing numbers: rain thins out while clouds
  * open, instead of one picture fading into another.
  * `lampOffset` moves the sun and the moon down by that many pixels where buttons would cover them.
+ * `textRow` tells where the small text starts, as a share of the height; below it the sky stays calm.
  * Returns null when WebGL2 is missing; the caller then uses the 2D canvas version.
  */
-export function createCinema(canvas, { lowPower = false, lampOffset = () => 0, onLost } = {}) {
+export function createCinema(canvas, { lowPower = false, lampOffset = () => 0, textRow = () => 0.4, onLost } = {}) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
   if (!gl) return null;
 
@@ -50,6 +51,7 @@ export function createCinema(canvas, { lowPower = false, lampOffset = () => 0, o
   let clock = 40; // seconds; starts inside the pattern, not at its regular beginning
   let since = 0;
   let slow = 0;
+  let rows = 0.4;
   let flash = { wait: 5000, t: 1, x: 0.6 };
 
   function finish() {
@@ -88,6 +90,7 @@ export function createCinema(canvas, { lowPower = false, lampOffset = () => 0, o
     f('phase', moonPhase());
     f('text', 1);
     f('lamp', lampOffset() / width);
+    f('rows', rows);
     f('flash', flash.t < 1 ? Math.sin(Math.PI * flash.t) ** 2 * 0.55 * shown.storm : 0);
     f('flashX', flash.x);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -138,6 +141,7 @@ export function createCinema(canvas, { lowPower = false, lampOffset = () => 0, o
   function resize() {
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
+    rows = textRow();
     draw();
     run();
   }
@@ -181,6 +185,7 @@ export function createCinema(canvas, { lowPower = false, lampOffset = () => 0, o
     set(conditions) {
       const css = getComputedStyle(document.documentElement);
       target = sceneParams(conditions);
+      rows = textRow();
       COLORS.forEach((name, i) => (target[name] = hex(css.getPropertyValue(`--mood-${i + 1}`))));
       if (!shown) shown = structuredClone(target);
       if (!motion) run();

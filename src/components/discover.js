@@ -1,5 +1,6 @@
 import { CATEGORIES } from '../app/actions.js';
 import { el, setText } from '../utils/dom.js';
+import { sameCity } from '../utils/city.js';
 import { cityLabel, cityRegion } from '../utils/label.js';
 import { formatTime, wallNow } from '../utils/time.js';
 import { t } from '../utils/translations.js';
@@ -35,7 +36,9 @@ export function createDiscover(root, { store, actions }) {
     toggle.focus();
   });
 
-  store.watch(['discovery', 'prefs'], ({ discovery: d, prefs }) => {
+  store.watch(['discovery', 'city', 'prefs'], ({ discovery, city, prefs }) => {
+    // A card about a city that is no longer shown would only confuse, for example after going back.
+    const d = discovery?.status === 'ready' && city && !sameCity(discovery.city, city) ? null : discovery;
     chips.forEach((c) => c.setAttribute('aria-pressed', String(d?.category === c.dataset.category)));
     surprise.classList.toggle('is-busy', d?.status === 'loading' && d.category === 'surprise');
     card.hidden = !d;

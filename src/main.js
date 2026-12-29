@@ -152,7 +152,13 @@ addEventListener('hashchange', onRoute);
 
 /* ---------- weather mood: colours, canvas and sound follow the shown conditions ---------- */
 let shown = null; // conditions the weather window shows, kept for a change of renderer
-let effects = forced2d ? null : createCinema($('#sky'), { lowPower, lampOffset: () => (stacked.matches ? 110 : 0), onLost: useCanvasSky });
+/** Top of the small text in the panel as a share of the sky's height. */
+const textRow = () => {
+  const sky = $('.sky').getBoundingClientRect();
+  const row = $('.feels-row')?.getBoundingClientRect();
+  return row?.height && sky.height ? Math.max(0.3, Math.min(0.6, (row.top - sky.top) / sky.height)) : 0.4;
+};
+let effects = forced2d ? null : createCinema($('#sky'), { lowPower, lampOffset: () => (stacked.matches ? 110 : 0), textRow, onLost: useCanvasSky });
 if (!effects) useCanvasSky();
 
 /** A canvas keeps its first context type for life, so the 2D version needs a new element. */
@@ -190,8 +196,11 @@ function globeLayout() {
   }
   const bar = $('.topbar').offsetHeight;
   const strip = store.get().view === 'compare' ? $('#compare-chart') : $('#timeline');
-  const free = innerHeight - bar - strip.offsetHeight;
-  return { width: innerWidth, height: innerHeight, x: stage.width * 0.53, y: bar + free * 0.53, radius: Math.min(stage.width * 0.34, free * 0.54) };
+  // The planet fills the space between the top bar and the headline and stops short of both.
+  const top = bar - 14;
+  const bottom = innerHeight - strip.offsetHeight + parseFloat(getComputedStyle(strip).paddingTop) - 16;
+  // A visit to a city moves the camera a little closer than the home view, hence the margin.
+  return { width: innerWidth, height: innerHeight, x: stage.width * 0.53, y: (top + bottom) / 2, radius: Math.min(stage.width * 0.34, (bottom - top) / 2 / 1.135) };
 }
 
 function placeGlobe() {

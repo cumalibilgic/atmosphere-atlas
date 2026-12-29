@@ -1,58 +1,83 @@
+<div align="center">
+
+<img src="public/favicon.svg" width="88" height="88" alt="Atmosphere Atlas logosu: yörünge içinde bir gezegen">
+
 # Atmosphere Atlas
 
-**Explore the Weather of Earth.** Etkileşimli 3D Dünya üzerine kurulu canlı hava atlası: bir yer seçin, Dünya oraya dönsün ve panel o şehrin gökyüzüne açılan bir pencereye dönüşsün.
+**Explore the Weather of Earth**
 
-[English README](README.md)
+Tarayıcıda çalışan sinematik 3D hava atlası. Dünya'da bir yer seçin, tek ve kesintisiz bir uçuşla oraya gidin, sahne o yerin gerçek havasına dönüşsün.
 
-![Ana ekran](docs/screenshot-explore.png)
+[![CI](https://github.com/cumalibilgic/atmosphere-atlas/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cumalibilgic/atmosphere-atlas/actions/workflows/ci.yml)
+[![Deploy to GitHub Pages](https://github.com/cumalibilgic/atmosphere-atlas/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/cumalibilgic/atmosphere-atlas/actions/workflows/deploy.yml)
+[![Sürüm](https://img.shields.io/github/package-json/v/cumalibilgic/atmosphere-atlas?label=s%C3%BCr%C3%BCm&color=4a93e6)](package.json)
+[![Lisans: MIT](https://img.shields.io/github/license/cumalibilgic/atmosphere-atlas?label=lisans&color=4a93e6)](LICENSE)
 
-**Canlı demo:** <https://cumalibilgic.github.io/atmosphere-atlas/>
+**[Canlı demoyu aç](https://cumalibilgic.github.io/atmosphere-atlas/)** · [English](README.md)
+
+</div>
+
+![New York üzerinde açık gökyüzü, güneş alan Dünya ve 24 saatlik tahmin](docs/screenshot-explore.webp)
+
+## Canlı demo
+
+**<https://cumalibilgic.github.io/atmosphere-atlas/>** hesap veya API anahtarı istemez.
+
+[![24 saniyelik tur: İstanbul aranır, Tokyo'ya geçilir, rüzgâr katmanı açılır ve iki şehir karşılaştırılır](docs/demo.webp)](docs/demo.mp4)
+
+<sub>Çalışan uygulamada, canlı veriyle kaydedildi. <a href="docs/demo.mp4">Daha net MP4 sürümü</a>.</sub>
 
 ## Öne çıkanlar
 
-- **Sinematik Dünya:** ince saçılımlı atmosfer, gerçek UTC zamanından hesaplanan gece-gündüz sınırı ve kesintisiz kamera uçuşları.
-- **Weather Cinema:** güneş, yağmur, kar, sis, fırtına ve gece sahneleri. Bulut oranı, yağış, rüzgâr, günün saati ve ay evresi gerçek veriden gelir.
-- **Hava hikâyesi:** saatlik tahminden üretilen, ihtimalleri belirten kısa Türkçe ve İngilizce metin.
-- **Küresel katmanlar:** NOAA GFS modelinin tam küresel ızgarasından sıcaklık, rüzgâr, bulut örtüsü ve yağış.
-- **Keşif:** favoriler, şehir karşılaştırma, "Beni şaşırt" ve son 12 yerin geçmişi.
+- **Sinematik Dünya:** Gece ve gündüz sınırı gerçek UTC zamanına göre çizilir. Kamera her şehre tek hareketle uçar; uçuşun ortasında başka şehir seçmek görüntüyü sıçratmaz.
+- **Weather Cinema:** Güneş, yağmur, kar, sis, fırtına ve gece sahnelerini bulut oranı, yağış, rüzgâr, günün saati ve ay evresi belirler.
+- **Küresel katmanlar:** Sıcaklık, rüzgâr, bulut örtüsü ve yağış, NOAA GFS modelinin 0,5° küresel ızgarasından gelir.
+- **Hava hikâyesi:** Önünüzdeki saatleri anlatan kısa Türkçe veya İngilizce metin. Dil modeli değil, saatlik tahmine uygulanan sabit kurallar yazar.
+- **Tahmin:** 24 saatlik çizelge, 7 günlük tahmin, güneş yolculuğu ve Avrupa hava kalitesi indeksi.
+- **Keşif:** Üç şehre kadar karşılaştırma, favoriler, "Beni şaşırt" ve son 12 yerin geçmişi.
 
-![Küresel rüzgâr katmanı](docs/screenshot-wind.png)
+![Québec'te kar yağarken hava paneli](docs/screenshot-weather.webp)
 
-## Yerelde çalıştırma
+![Atlantik üzerinde rüzgâr hızı ve akış çizgileri](docs/screenshot-wind.webp)
+
+| Mobil ilk ekran | Küresel katmanlar |
+| :---: | :---: |
+| <img src="docs/screenshot-mobile.webp" width="360" alt="Arama, kompakt Dünya, şehir, sıcaklık ve hava durumu"> | <img src="docs/screenshot-mobile-layers.webp" width="360" alt="Açık katman menüsü ve lejant"> |
+
+## Kurulum
 
 Node.js 22.12 veya üzeri gerekir.
 
-```powershell
-npm install
-npm run dev
-npm test
-npm run build
-npm run preview
+```bash
+git clone https://github.com/cumalibilgic/atmosphere-atlas.git
+cd atmosphere-atlas
+npm ci
+npm run dev       # http://localhost:5173
+npm test          # birim testleri
+npm run build     # dist/ klasörüne üretim sürümü
 ```
 
-## GitHub Pages'te yayınlama (PowerShell)
+WebGL olmayan tarayıcılardaki 2D görünümü denemek için adrese `?renderer=2d` ekleyin.
 
-1. GitHub'da `atmosphere-atlas` adında boş bir repository oluşturun.
-2. Proje klasöründe:
+## GitHub Pages'te yayınlama
 
-   ```powershell
-   git init -b main
-   git add .
-   git commit -m "Atmosphere Atlas"
-   git remote add origin https://github.com/cumalibilgic/atmosphere-atlas.git
-   git push -u origin main
-   ```
+1. Depoyu fork'layın veya kendi deponuza gönderin.
+2. **Settings → Pages** altında **Source** alanını **GitHub Actions** yapın.
+3. `main` dalına push edin. [Yayın akışı](.github/workflows/deploy.yml) testleri çalıştırır, siteyi derler ve yayınlar.
 
-3. GitHub'da **Settings → Pages → Source** alanında **GitHub Actions** seçin.
-4. **Actions** sekmesini açın. İlk çalışma 3. adımdan önce başladığı için hata verdiyse **Deploy to GitHub Pages** akışını yeniden çalıştırın.
+Paylaşım görseli [docs/branding/social-preview.png](docs/branding/social-preview.png) dosyasıdır. GitHub bunu depodan kendisi almaz; **Settings → General → Social preview** altından bir kez elle yüklenmesi gerekir. [Nasıl üretildiği](docs/branding/README.md).
 
-## Bilmeniz gerekenler
+## Veri, gizlilik ve sınırlar
 
-- Veriler [Open-Meteo](https://open-meteo.com/) servisinden canlı alınır (CC BY 4.0). Ücretsiz API ticari olmayan kullanım içindir.
-- Değerler hava modellerinden gelir; yer istasyonu ölçümü değildir.
-- Küresel katmanlar [NOAA GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) model tahminidir; canlı ölçüm veya radar değildir. En yakın üç saatlik adımı gösterir ve şehir panelinden farklı bir modele dayandığı için değerler ayrışabilir. Veri yalnızca katman açılınca indirilir.
-- Varsayılan bulut katmanı dekoratiftir ve küresel katman açıkken gizlenir. Gündüz ve gece sınırı ise gerçek UTC zamanından hesaplanır.
-- "Konumumu kullan" yalnızca düğmeye basınca izin ister. Konumunuz hava verisi için Open-Meteo'ya gönderilir; kaydedilmez ve URL'ye yazılmaz.
-- Sisteminiz hareketi azaltmayı istiyorsa animasyonlar kapalı başlar; ayarlardan açabilirsiniz.
+- Şehir verileri [Open-Meteo](https://open-meteo.com/) servisinden gelir (CC BY 4.0). Ücretsiz API ticari olmayan kullanım içindir.
+- Tüm değerler hava modellerinden gelir, istasyon ölçümü değildir. Şehir paneli ile küresel katmanlar farklı modeller kullandığı için ayrışabilir.
+- Küresel katmanlar en yakın üç saatlik adımı gösterir; radar veya canlı ölçüm değildir.
+- Varsayılan bulutlar dekoratiftir ve bir katman açıkken gizlenir.
+- Hesap, çerez veya izleyici yoktur. Seçtiğiniz yerin koordinatları Open-Meteo'ya gönderilir. "Konumumu kullan" yalnızca basınca izin ister; konumunuz kaydedilmez ve adrese yazılmaz.
+- Sisteminiz hareketi azaltmayı istiyorsa animasyonlar kapalı başlar.
 
-Mimari, lisanslar ve sınırlamalar için [İngilizce README](README.md) dosyasına bakın.
+Mimari, veri kaynakları ve lisansların tamamı [İngilizce README](README.md) dosyasındadır.
+
+## Lisans
+
+[MIT](LICENSE) © Cumali Bilgiç

@@ -51,6 +51,7 @@
   .stage { height: var(--stage); flex: none; }
   #globe { position: absolute; bottom: -70px; } /* the planet sinks into the sky instead of being cut */
   .stage-ui { inset: 0; }
+  .marker { touch-action: pan-y; }
   .finder { right: var(--gutter); top: 2px; width: auto; }
   .globe-tools { top: auto; bottom: 14px; right: 10px; transform: none; }
   .telemetry { bottom: 14px; }
@@ -89,8 +90,9 @@
   .layers-panel { display: none; }
   .layers.is-open { z-index: 5; }
   .layers.is-open .layers-panel { display: block; width: min(300px, calc(100vw - 36px)); margin-top: 8px; padding: 14px; border-radius: 18px; background: var(--deep); border: 1px solid var(--line-strong); box-shadow: var(--shadow); animation: rise 0.3s var(--ease); }
-  .layer-list { grid-template-columns: 1fr 1fr; margin: 0; }
-  .layer { height: 42px; }
+  .layer-list { grid-template-columns: 1fr 1fr; padding: 0; background: none; border: 0; }
+  .layers-title { margin-left: 2px; }
+  .layer { height: 44px; }
   .legend { padding: 0; background: none; border: 0; }
 }
 
@@ -112,7 +114,7 @@
   .brand-name { font-size: 15px; }
   .brand { gap: 8px; }
   /* First screen on a phone: search, a compact planet, the city, its temperature and its weather. */
-  :root { --stage: clamp(300px, 44svh, 390px); }
+  :root { --stage: clamp(228px, 44svh, 390px); }
   .surprise { width: 42px; padding: 0; justify-content: center; }
   .surprise span { display: none; }
   .stage-ui .telemetry { display: none; }
@@ -150,8 +152,25 @@
   .choice { flex-wrap: wrap; padding: 6px 0; }
   .toasts { top: auto; bottom: calc(72px + env(safe-area-inset-bottom)); }
 }
+/* Small phones: the condition must still fit above the navigation. */
+@media (max-width: 639px) and (max-height: 700px) {
+  :root { --stage: clamp(228px, 41svh, 390px); }
+  .city-name { font-size: 28px; }
+  .city-name.long { font-size: 22px; }
+  .city-region { margin-top: 2px; }
+  .temp { margin-top: 10px; min-height: 80px; }
+  .temp-value { font-size: 102px; }
+  .temp-unit { font-size: 20px; }
+  .condition-row { margin-top: 6px; }
+  .condition { font-size: 20px; }
+  .hero-art .wi { width: 28px; height: 28px; }
+  .marker-label small { display: none; }
+  .globe-tools #globe-light { display: none; } /* also needs more height than there is */
+}
 @media (max-width: 374px) {
   .brand-name { font-size: 14px; }
+  .layers-toggle { width: 42px; padding: 0; justify-content: center; }
+  .layers-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .brand { gap: 7px; }
   .brand-mark { width: 32px; }
   .pair span { padding: 5px 6px; }
