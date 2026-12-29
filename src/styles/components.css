@@ -20,12 +20,14 @@
 /* ---------- discover ---------- */
 .discover { margin-top: 10px; }
 .discover-row { display: flex; gap: 8px; }
-.discover-toggle, .surprise, .layers-toggle { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 15px 0 11px; border-radius: 99px; font-size: 14px; font-weight: 540; background: var(--glass); border: 1px solid var(--line); white-space: nowrap; transition: border-color 0.2s, background-color 0.2s; }
-.discover-toggle .icon, .surprise .icon { color: var(--accent); }
-:is(.discover-toggle, .surprise, .layers-toggle):hover, :is(.discover-toggle, .layers-toggle)[aria-expanded='true'] { background: var(--surface); border-color: var(--accent); }
-.discover-toggle .icon, .surprise .icon { transition: transform 0.7s var(--ease); }
+.discover-toggle, .tour-start, .surprise, .layers-toggle { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 15px 0 11px; border-radius: 99px; font-size: 14px; font-weight: 540; background: var(--glass); border: 1px solid var(--line); white-space: nowrap; transition: border-color 0.2s, background-color 0.2s; }
+:is(.discover-toggle, .tour-start, .surprise) .icon { color: var(--accent); }
+:is(.discover-toggle, .tour-start, .surprise, .layers-toggle):hover, :is(.discover-toggle, .layers-toggle)[aria-expanded='true'] { background: var(--surface); border-color: var(--accent); }
+:is(.discover-toggle, .tour-start, .surprise) .icon { transition: transform 0.7s var(--ease); }
 .discover-toggle:hover .icon, .discover-toggle[aria-expanded='true'] .icon { transform: rotate(135deg); }
 .surprise:hover .icon { transform: rotate(180deg); }
+.surprise { width: 40px; padding: 0; justify-content: center; }
+.surprise span { display: none; }
 .discover-menu { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; animation: rise 0.3s var(--ease); }
 .chip { height: 38px; padding: 0 14px; border-radius: 99px; background: rgb(16 26 43 / 0.88); border: 1px solid var(--line); font-size: 14px; transition: border-color 0.2s, background-color 0.2s; }
 .chip:hover { border-color: var(--accent); background: var(--surface-2); }
@@ -68,14 +70,14 @@
 
 /* An open Discover list or card needs the height, so the layers shrink to one row of icons. */
 @media (min-width: 1000px) and (min-height: 600px) {
-  .finder:has(.disc-card:not([hidden]), .discover-menu:not([hidden])) {
+  .finder:has(.disc-card:not([hidden]), .discover-menu:not([hidden]), .tour:not([hidden]), .legend:not([hidden]) .levels:not([hidden])) {
     .layers { margin-top: 14px; }
     .layer-list { grid-auto-flow: column; justify-content: start; width: max-content; }
     .layer { width: 40px; height: 40px; padding: 0; justify-content: center; }
     .layer span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .legend-note { font-size: 11px; }
   }
-  .stage-ui:has(.disc-card:not([hidden]), .discover-menu:not([hidden])) .telemetry { display: none; }
+  .stage-ui:has(.disc-card:not([hidden]), .discover-menu:not([hidden]), .tour:not([hidden])) .telemetry { display: none; }
 }
 
 /* A short window has no room for the Discover card and a legend: the card waits until the layer is off. */
@@ -331,3 +333,70 @@
 .toasts { position: fixed; left: 50%; top: calc(var(--bar) + 6px); transform: translateX(-50%); z-index: 40; display: grid; justify-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px); pointer-events: none; }
 .toast { pointer-events: auto; display: flex; gap: 14px; padding: 10px 18px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line-strong); box-shadow: var(--shadow); font-size: 14px; animation: rise 0.3s var(--ease); transition: opacity 0.25s; max-width: 460px; }
 .toast.leaving { opacity: 0; }
+
+/* ---------- atmosphere levels ---------- */
+.levels { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.level-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.level { height: 32px; border-radius: 10px; font-size: 13px; font-weight: 540; background: rgb(163 190 235 / 0.09); transition: background-color 0.2s; }
+.level:hover { background: rgb(163 190 235 / 0.2); }
+.level[aria-pressed='true'] { background: var(--accent); color: #071022; }
+.level.is-busy { animation: pulse 0.7s ease-in-out infinite alternate; }
+.level-name { margin-top: 8px; font-size: 12px; line-height: 1.35; }
+.level-here { margin: 2px 0 6px; font-size: 13px; font-weight: 540; line-height: 1.35; }
+
+/* ---------- world tour ---------- */
+.tour-card { margin-top: 10px; padding: 12px 8px 12px 14px; border-radius: 18px; background: rgb(12 20 36 / 0.94); border: 1px solid var(--line-strong); box-shadow: var(--shadow); animation: rise 0.45s var(--ease); }
+.tour-info { min-height: 62px; padding-right: 6px; }
+.tour-info strong { font-size: 16px; font-stretch: 110%; }
+.tour-text { font-size: 14px; line-height: 1.35; }
+.tour-controls { display: flex; align-items: center; gap: 2px; margin-left: -8px; }
+.tour-controls > :last-child { margin-left: auto; }
+.tour-controls [aria-disabled='true'] { opacity: 0.35; cursor: default; }
+.tour-main, .tour-main:hover, .tour-main:focus-visible { background: var(--accent); color: #071022; }
+.tour-dots { display: flex; gap: 4px; margin: 10px 6px 0 0; }
+.tour-dots li { flex: 1; height: 3px; border-radius: 3px; background: rgb(163 190 235 / 0.2); transition: background-color 0.4s; }
+.tour-dots .is-past { background: rgb(163 190 235 / 0.6); }
+.tour-dots .is-here { background: var(--accent); }
+
+/* ---------- time machine ---------- */
+.past-place { margin: 4px 0 16px; font-size: 17px; color: var(--muted); }
+.past-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.past-pick input { height: 44px; padding: 0 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-strong); font-weight: 540; }
+.past-pick input[aria-invalid='true'] { border-color: var(--danger); }
+.past .fine { margin-top: 8px; }
+.past-problem { color: var(--danger); font-size: 13px; }
+.past-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.past-shortcuts .chip { flex: 1; padding: 0 6px; font-size: 13px; white-space: nowrap; }
+.past .lab-hint:empty { display: none; }
+.past-table { margin-top: 12px; }
+.past-table .row-mean td { font-size: 27px; font-weight: 380; letter-spacing: -0.02em; }
+.past-table .row-delta td { font-weight: 600; }
+.cc-line.is-faint { opacity: 0.22; }
+.past-day { stroke: var(--line-strong); stroke-dasharray: 2 4; }
+.past-chart .cc-plot { height: 150px; }
+.past-chart.is-empty > * { visibility: hidden; }
+.past-controls { display: flex; align-items: center; gap: 14px; padding-right: 52px; }
+.past-slider { flex: 1; min-width: 80px; height: 32px; }
+.past-readout { display: flex; gap: 14px; min-width: 250px; font-size: 14px; white-space: nowrap; }
+
+/* Six levels, the legend and its source need width where the window has little height. */
+@media (min-width: 1000px) and (max-height: 860px) {
+  .layers:has(.legend:not([hidden]) .levels:not([hidden])) { width: 300px; margin-top: 10px; }
+  .level-list { grid-template-columns: repeat(6, 1fr); }
+  .levels { margin-bottom: 6px; padding-bottom: 6px; }
+  .level { height: 30px; font-size: 12px; }
+}
+@media (min-width: 1000px) and (max-height: 1000px) {
+  .tour-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding: 8px 8px 10px 14px; }
+  .tour-info { display: contents; }
+  .tour-text, .tour-dots { grid-column: 1 / -1; }
+  .tour-text { order: 1; }
+  .tour-dots { order: 2; margin-top: 8px; }
+  .tour-controls { margin: 0; }
+  .finder:has(.tour:not([hidden])) .levels { display: none; }
+  .finder:has(.tour:not([hidden])) .layers:has(.legend:not([hidden])) { width: 300px; }
+}
+@media (min-width: 1000px) and (max-height: 760px) {
+  .finder:has(.legend:not([hidden])) .layers-title, .level-about { display: none; }
+  .legend { margin-top: 6px; padding-block: 9px; }
+}

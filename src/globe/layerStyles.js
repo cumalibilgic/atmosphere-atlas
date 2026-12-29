@@ -11,6 +11,11 @@ export const LAYER_STYLES = {
     stops: [[0, 30, 48, 92, 0.6], [15, 44, 104, 152, 0.7], [35, 64, 178, 170, 0.78], [60, 226, 206, 116, 0.84], [90, 238, 112, 96, 0.9], [130, 214, 74, 168, 0.94]],
     ticks: [0, 30, 60, 90, 120]
   },
+  // Jet streams blow several times faster than surface winds, so they get a scale of their own.
+  windAloft: {
+    stops: [[0, 30, 48, 92, 0.6], [40, 44, 104, 152, 0.7], [90, 64, 178, 170, 0.78], [150, 226, 206, 116, 0.84], [220, 238, 112, 96, 0.9], [320, 214, 74, 168, 0.94]],
+    ticks: [0, 75, 150, 225, 300]
+  },
   cloud: {
     stops: [[0, 226, 234, 246, 0], [20, 226, 234, 246, 0.04], [60, 226, 234, 246, 0.36], [100, 240, 245, 252, 0.8]],
     ticks: [0, 25, 50, 75, 100]
@@ -22,6 +27,9 @@ export const LAYER_STYLES = {
     ticks: [0.25, 1, 3, 8, 25]
   }
 };
+
+/** Name of the colour scale for a layer, which for wind depends on the level. */
+export const styleName = (layer, level = 'surface') => (layer === 'wind' && level !== 'surface' ? 'windAloft' : layer);
 
 const place = (style, v) => (style.log ? Math.log(Math.max(v, 1e-4)) : v);
 
@@ -57,8 +65,9 @@ export function legendGradient(name) {
 
 /** RGBA pixels for an equirectangular texture whose first column is 180 degrees west. */
 export function paintLayer(field) {
-  const { layer, width, height, lon0, step, data } = field;
-  const wind = layer === 'wind';
+  const { width, height, lon0, step, data } = field;
+  const wind = field.layer === 'wind';
+  const layer = styleName(field.layer, field.level);
   const pixels = new Uint8Array(width * height * 4);
   const shift = Math.round((-180 - lon0 + 360) / step);
   // A lookup table keeps 260,000 colour interpolations out of the main thread's way.
@@ -71,6 +80,7 @@ export function paintLayer(field) {
     for (let x = 0; x < width; x++) {
       const i = y * width + ((x + shift) % width);
       const v = wind ? Math.hypot(data[0][i], data[1][i]) : data[0][i];
+      if (Number.isNaN(v)) continue; // missing points stay fully transparent
       const c = table[Math.max(0, Math.min(size - 1, Math.round(((v - bottom) / (top - bottom)) * (size - 1)))) || 0];
       // Texture rows start at the south pole.
       const o = ((height - 1 - y) * width + x) * 4;

@@ -32,6 +32,9 @@ Tarayıcıda çalışan sinematik 3D hava atlası. Dünya'da bir yer seçin, tek
 - **Sinematik Dünya:** Gece ve gündüz sınırı gerçek UTC zamanına göre çizilir. Kamera her şehre tek hareketle uçar; uçuşun ortasında başka şehir seçmek görüntüyü sıçratmaz.
 - **Weather Cinema:** Güneş, yağmur, kar, sis, fırtına ve gece sahnelerini bulut oranı, yağış, rüzgâr, günün saati ve ay evresi belirler.
 - **Küresel katmanlar:** Sıcaklık, rüzgâr, bulut örtüsü ve yağış, NOAA GFS modelinin 0,5° küresel ızgarasından gelir.
+- **Atmosfer seviyeleri:** Rüzgâr katmanı 10 metreden 850, 700, 500, 250 ve 100 hPa seviyelerine çıkar. Zeminin seviyeden yüksek olduğu yerler boş bırakılır.
+- **Dünya turu:** 24 örnek şehrin güncel havasından en çok yedi durak seçilir ve sırayla gezilir. Tur duraklatılabilir, ileri ve geri alınabilir; hareket azaltma açıkken kendiliğinden ilerlemez.
+- **Zaman Makinesi:** 2 Ocak 1940'tan bu yana seçtiğiniz gün, arşivdeki en yeni yılın aynı günüyle karşılaştırılır. 31 günlük sıcaklık grafiği hareketlidir.
 - **Hava hikâyesi:** Önünüzdeki saatleri anlatan kısa Türkçe veya İngilizce metin. Dil modeli değil, saatlik tahmine uygulanan sabit kurallar yazar.
 - **Tahmin:** 24 saatlik çizelge, 7 günlük tahmin, güneş yolculuğu ve Avrupa hava kalitesi indeksi.
 - **Keşif:** Üç şehre kadar karşılaştırma, favoriler, "Beni şaşırt" ve son 12 yerin geçmişi.
@@ -71,9 +74,11 @@ Paylaşım görseli [docs/branding/social-preview.png](docs/branding/social-prev
 
 - Şehir verileri [Open-Meteo](https://open-meteo.com/) servisinden gelir (CC BY 4.0). Ücretsiz API ticari olmayan kullanım içindir.
 - Tüm değerler hava modellerinden gelir, istasyon ölçümü değildir. Şehir paneli ile küresel katmanlar farklı modeller kullandığı için ayrışabilir.
+- Zaman Makinesi [ERA5](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels) yeniden analizini (Copernicus, ECMWF) Open-Meteo üzerinden kullanır. Izgara yaklaşık 25 km'dir ve en yeni günler yaklaşık beş gün gecikir. Tek bir gün veya ay iklim değişikliğini göstermez.
+- Basınç seviyelerinin yükseklikleri ortalamadır; gerçek yükseklik havaya göre değişir.
 - Küresel katmanlar en yakın üç saatlik adımı gösterir; radar veya canlı ölçüm değildir.
 - Varsayılan bulutlar dekoratiftir ve bir katman açıkken gizlenir.
-- Hesap, çerez veya izleyici yoktur. Seçtiğiniz yerin koordinatları Open-Meteo'ya gönderilir. "Konumumu kullan" yalnızca basınca izin ister; konumunuz kaydedilmez ve adrese yazılmaz.
+- Hesap, çerez veya izleyici yoktur. Seçtiğiniz yerin koordinatları ve Zaman Makinesi'ndeki tarih Open-Meteo'ya gönderilir. "Konumumu kullan" yalnızca basınca izin ister; konumunuz kaydedilmez ve adrese yazılmaz.
 - Sisteminiz hareketi azaltmayı istiyorsa animasyonlar kapalı başlar.
 
 Mimari, veri kaynakları ve lisansların tamamı [İngilizce README](README.md) dosyasındadır.

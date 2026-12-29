@@ -6,18 +6,22 @@ import './styles/components.css';
 import './styles/effects.css';
 import './styles/responsive.css';
 
+import { defaultDate, validDate } from './api/archive.js';
 import { createActions } from './app/actions.js';
 import { motionAllowed, selectConditions } from './app/selectors.js';
+import { createTour } from './app/tour.js';
 import { COMPARE_COLORS, createComparison } from './components/comparison.js';
 import { createDetails } from './components/details.js';
 import { createDiscover } from './components/discover.js';
 import { createLayers } from './components/layers.js';
 import { createFavorites } from './components/favorites.js';
 import { hydrateIcons } from './components/icons.js';
+import { createPast } from './components/past.js';
 import { createCitySearch } from './components/search.js';
 import { createAbout, createSettings } from './components/settings.js';
 import { createTimeline } from './components/timeline.js';
 import { showToast } from './components/toast.js';
+import { createTourPlayer } from './components/tour.js';
 import { createWeatherPanel } from './components/weatherPanel.js';
 import { CITY_POOL, DEFAULT_CITY } from './data/cities.js';
 import { createAmbientSound } from './effects/ambientSound.js';
@@ -63,6 +67,9 @@ const store = createStore({
   discovery: null,
   history: sanitizeCityList(readJson('history'), MAX_HISTORY),
   layer: null, // { name, status, field } of the global model layer on the globe
+  pastDate: validDate(route.date) ?? defaultDate(), // Time Machine
+  past: { status: 'loading' },
+  tour: null, // { status, stops, index, error } of the world tour
   locating: false,
   light: 'live',
   sceneKind: null,
@@ -77,7 +84,8 @@ const notify = (key, params = {}, action) => {
   showToast(t(key, params.city ? { ...params, city: cityLabel(params.city, lang) } : params), action);
 };
 const actions = createActions(store, notify);
-const ctx = { store, actions };
+const tour = createTour(store, actions);
+const ctx = { store, actions, tour };
 
 /* ---------- language, theme and motion on <html> ---------- */
 hydrateIcons();
@@ -97,14 +105,18 @@ $('#unit-toggle').addEventListener('click', () => actions.setPrefs({ tempUnit: s
 $('#lang-toggle').addEventListener('click', () => actions.setPrefs({ lang: store.get().prefs.lang === 'tr' ? 'en' : 'tr' }));
 
 /* ---------- interface ---------- */
+/** The Time Machine is about one city, so choosing another one there stays in it. */
+const cityView = () => (store.get().view === 'past' ? 'past' : 'explore');
 const sound = createAmbientSound();
-createCitySearch($('#search'), { store, id: 'main', recents: () => store.get().history.slice(0, 6), onSelect: (city) => actions.selectCity(city, { view: 'explore' }) });
+createCitySearch($('#search'), { store, id: 'main', recents: () => store.get().history.slice(0, 6), onSelect: (city) => actions.selectCity(city, { view: cityView() }) });
 createDiscover($('#discover'), ctx);
+createTourPlayer($('#tour'), ctx);
 createLayers($('#layers'), ctx);
 createWeatherPanel($('#hero'), ctx);
 createTimeline($('#timeline'), ctx);
 createDetails($('#details'), ctx);
 createComparison($('#compare'), $('#compare-chart'), ctx);
+createPast($('#past'), $('#past-chart'), ctx);
 createFavorites($('#favorites'), ctx);
 createSettings({ ...ctx, sound });
 createAbout(ctx);
@@ -126,7 +138,8 @@ store.watch(['view'], ({ view, city, compare }) => {
   $('.sky').hidden = view !== 'explore';
   $('#panel').hidden = view !== 'explore';
   $('#details').hidden = view !== 'explore';
-  $('#timeline').hidden = view === 'compare';
+  $('#timeline').hidden = view === 'compare' || view === 'past';
+  $('#past').hidden = $('#past-chart').hidden = view !== 'past';
   $('#compare').hidden = $('#compare-chart').hidden = view !== 'compare';
   $('#favorites').hidden = view !== 'favorites';
   if (view === 'favorites') actions.loadFavorites();
@@ -136,14 +149,21 @@ store.watch(['view'], ({ view, city, compare }) => {
 store.watch(['city'], ({ view, city, compare }) => {
   if (view === 'compare' && city && !compare.length) actions.addCompare(city);
 }, { immediate: false });
+store.watch(['view', 'city', 'pastDate'], ({ view }) => view === 'past' && actions.loadPast());
 store.watch(['weatherFailed'], ({ weatherFailed }) => $('#app').classList.toggle('has-failed', weatherFailed));
-store.watch(['view', 'city'], ({ view, city }) => {
-  const hash = buildHash(view, city);
-  if (city && hash !== location.hash) history[location.hash ? 'pushState' : 'replaceState'](null, '', hash);
+let routed = {}; // what the current history entry stands for
+store.watch(['view', 'city', 'pastDate'], ({ view, city, pastDate, tour: journey }) => {
+  const hash = buildHash(view, city, pastDate);
+  // Later stops of a tour, and other dates for the same city, replace the entry: "back" leaves them in one step.
+  const stop = sameCity(city, journey?.stops[journey.index]?.city);
+  const passing = (stop && routed.stop) || (view === 'past' && routed.view === view && sameCity(city, routed.city));
+  routed = { view, city, stop };
+  if (city && hash !== location.hash) history[location.hash && !passing ? 'pushState' : 'replaceState'](null, '', hash);
   document.title = city ? `${cityLabel(city, store.get().prefs.lang)} · Atmosphere Atlas` : 'Atmosphere Atlas';
 });
 const onRoute = () => {
   const next = parseHash(location.hash);
+  if (next.date) actions.setPastDate(next.date);
   if (next.city && !sameCity(next.city, store.get().city)) actions.selectCity(next.city, { view: next.view });
   else actions.setView(next.view);
 };
@@ -195,7 +215,7 @@ function globeLayout() {
     return { width, height: height + 70, x: width / 2, y: 96 + (height - 96) * 0.49, radius: Math.min(width * 0.4, (height - 96) * 0.47) };
   }
   const bar = $('.topbar').offsetHeight;
-  const strip = store.get().view === 'compare' ? $('#compare-chart') : $('#timeline');
+  const strip = { compare: $('#compare-chart'), past: $('#past-chart') }[store.get().view] ?? $('#timeline');
   // The planet fills the space between the top bar and the headline and stops short of both.
   const top = bar - 14;
   const bottom = innerHeight - strip.offsetHeight + parseFloat(getComputedStyle(strip).paddingTop) - 16;
@@ -260,8 +280,8 @@ function connectScene(next) {
   aim(s, { ms: 2600 });
 }
 
-const pick = (point) => actions.selectCity({ ...point, kind: 'point' }, { view: 'explore' });
-const select = (city) => actions.selectCity(city, { view: 'explore' });
+const pick = (point) => actions.selectCity({ ...point, kind: 'point' }, { view: cityView() });
+const select = (city) => actions.selectCity(city, { view: cityView() });
 const useFlatMap = () => connectScene(createFlatMap($('#globe'), { onPick: pick, onSelect: select }));
 
 function hasWebGL() {
@@ -287,6 +307,7 @@ async function startGlobe() {
       start: s.city ?? DEFAULT_CITY,
       onPick: pick,
       onSelect: select,
+      onUserMove: tour.pause,
       onLost() {
         scene?.destroy();
         notify('toast.contextLost');

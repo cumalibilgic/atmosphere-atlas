@@ -84,8 +84,8 @@ export function createAbout({ actions }) {
   dialog.addEventListener('close', reset);
   const link = (href, text) => el('a', { href, target: '_blank', rel: 'noopener', text });
   body.append(
-    ...part('about.dataTitle', 'about.data'),
-    el('p', { class: 'links' }, link('https://open-meteo.com/', 'Open-Meteo'), link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), link('https://www.geonames.org/', 'GeoNames'), link('https://atmosphere.copernicus.eu/', 'CAMS')),
+    ...part('about.dataTitle', 'about.data', 'about.archive'),
+    el('p', { class: 'links' }, link('https://open-meteo.com/', 'Open-Meteo'), link('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0'), link('https://www.geonames.org/', 'GeoNames'), link('https://atmosphere.copernicus.eu/', 'CAMS'), link('https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels', 'ERA5')),
     ...part('about.privacyTitle', 'about.privacy', 'about.storage'),
     el('div', { class: 'confirm' }, clear, yes, question),
     ...part('about.imageryTitle', 'about.imagery'));

@@ -33,6 +33,7 @@
       <nav class="views" data-i18n-label="a11y.nav" aria-label="Ana gezinme">
         <button type="button" data-view="explore"><span data-icon="globe"></span><span data-i18n="nav.explore">Keşfet</span></button>
         <button type="button" data-view="compare"><span data-icon="compare"></span><span data-i18n="nav.compare">Karşılaştır</span></button>
+        <button type="button" data-view="past"><span data-icon="history"></span><span data-i18n="nav.past">Geçmiş</span></button>
         <button type="button" data-view="favorites"><span data-icon="star"></span><span data-i18n="nav.favorites">Favoriler</span></button>
       </nav>
       <div class="topbar-tools">
@@ -53,6 +54,7 @@
               <button type="button" class="icon-btn boxed" id="locate" data-i18n-label="geo.button" data-i18n-title="geo.button" aria-label="Konumumu kullan"><span data-icon="locate"></span></button>
             </div>
             <div id="discover" class="discover"></div>
+            <div id="tour" class="tour" hidden></div>
             <div id="layers" class="layers"></div>
           </div>
           <div class="globe-tools" role="toolbar" aria-orientation="vertical" data-i18n-label="globe.tools" aria-label="Dünya kontrolleri" id="globe-tools"></div>
@@ -70,6 +72,8 @@
       <section class="details" id="details"></section>
       <section class="lab" id="compare" aria-labelledby="compare-title" hidden></section>
       <section class="lab-chart" id="compare-chart" aria-labelledby="compare-chart-title" hidden></section>
+      <section class="lab past" id="past" aria-labelledby="past-title" hidden></section>
+      <section class="lab-chart past-chart" id="past-chart" aria-labelledby="past-chart-title" hidden></section>
       <section class="saved" id="favorites" aria-labelledby="favorites-title" hidden></section>
     </main>
 
