@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr" data-mood="partly-night">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Atmosphere Atlas</title>
+    <meta name="description" content="Explore the weather of Earth: canlı Open-Meteo verisiyle çalışan etkileşimli 3D hava atlası." />
+    <meta name="theme-color" content="#050914" />
+    <meta property="og:title" content="Atmosphere Atlas" />
+    <meta property="og:description" content="Explore the Weather of Earth" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://api.open-meteo.com" crossorigin />
+  </head>
+  <body class="intro">
+    <a class="skip-link" href="#panel" data-i18n="a11y.skip">Hava durumuna geç</a>
+
+    <header class="topbar">
+      <a class="brand" href="#/explore" data-i18n-label="a11y.home" aria-label="Atmosphere Atlas, ana ekran">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+          <circle cx="20" cy="20" r="8" />
+          <path class="air" d="M12.600 16.600c4 1.700 10.800 1.700 14.800 0M12.600 23.400c4-1.700 10.800-1.700 14.800 0" />
+          <g class="orbit"><path d="M8.200 26.800a13.600 13.600 0 0 1 17.600-19.200" /><path d="M31.800 13.200a13.600 13.600 0 0 1-17.600 19.200" /><circle class="sat" cx="29.900" cy="10.100" r="2" /></g>
+        </svg>
+        <span class="brand-name">Atmosphere <span>Atlas</span></span>
+      </a>
+      <nav class="views" data-i18n-label="a11y.nav" aria-label="Ana gezinme">
+        <button type="button" data-view="explore"><span data-icon="globe"></span><span data-i18n="nav.explore">Keşfet</span></button>
+        <button type="button" data-view="compare"><span data-icon="compare"></span><span data-i18n="nav.compare">Karşılaştır</span></button>
+        <button type="button" data-view="favorites"><span data-icon="star"></span><span data-i18n="nav.favorites">Favoriler</span></button>
+      </nav>
+      <div class="topbar-tools">
+        <button type="button" class="pair" id="unit-toggle"><span data-value="c">°C</span><span data-value="f">°F</span></button>
+        <button type="button" class="pair" id="lang-toggle"><span data-value="tr" lang="tr">TR</span><span data-value="en" lang="en">EN</span></button>
+        <button type="button" class="icon-btn" id="open-settings" data-i18n-label="settings.title" aria-label="Ayarlar"><span data-icon="sliders"></span></button>
+      </div>
+    </header>
+
+    <main id="app" data-view="explore">
+      <section class="stage" data-i18n-label="a11y.globe" aria-label="Etkileşimli Dünya">
+        <div class="globe-ghost" aria-hidden="true"></div>
+        <div id="globe"></div>
+        <div class="stage-ui">
+          <div class="finder">
+            <div class="finder-row">
+              <form id="search" class="search" role="search"></form>
+              <button type="button" class="icon-btn boxed" id="locate" data-i18n-label="geo.button" data-i18n-title="geo.button" aria-label="Konumumu kullan"><span data-icon="locate"></span></button>
+            </div>
+            <div id="discover" class="discover"></div>
+          </div>
+          <div class="globe-tools" role="toolbar" aria-orientation="vertical" data-i18n-label="globe.tools" aria-label="Dünya kontrolleri" id="globe-tools"></div>
+          <dl class="telemetry" id="telemetry"></dl>
+        </div>
+      </section>
+
+      <section class="hero" id="panel" tabindex="-1" data-i18n-label="a11y.panel" aria-label="Seçili şehrin hava durumu">
+        <div class="sky" aria-hidden="true"><canvas id="sky"></canvas></div>
+        <div id="hero"></div>
+      </section>
+
+      <section class="timeline" id="timeline" aria-labelledby="timeline-title"></section>
+      <section class="details" id="details"></section>
+      <section class="lab" id="compare" aria-labelledby="compare-title" hidden></section>
+      <section class="lab-chart" id="compare-chart" aria-labelledby="compare-chart-title" hidden></section>
+      <section class="saved" id="favorites" aria-labelledby="favorites-title" hidden></section>
+    </main>
+
+    <footer class="credits">
+      <span><span data-i18n="credits.data">Hava verisi:</span> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</span>
+      <button type="button" class="link" id="open-about" data-i18n="about.open">Veri ve gizlilik</button>
+    </footer>
+
+    <dialog id="settings" class="dialog" aria-labelledby="settings-title"></dialog>
+    <dialog id="about" class="dialog" aria-labelledby="about-title"></dialog>
+    <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+    <div class="sr-only" id="announcer" aria-live="polite"></div>
+    <noscript><p class="noscript">Atmosphere Atlas needs JavaScript. / Bu uygulama JavaScript gerektirir.</p></noscript>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
