@@ -1,16 +1,20 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultDate, fetchPast, FIRST_DAY, inYear, lastChoice, lastDay, normalizeArchive, pairDays, presentYear, REACH, validDate, yearsAgo } from '../src/api/archive.js';
 import { maskGround, WIND_LEVELS } from '../src/api/gfs.js';
+import { fetchBrief } from '../src/api/weather.js';
+import { SKIP_MS, STAY_MS } from '../src/app/tour.js';
 import { formatDelta } from '../src/components/past.js';
 import { CITY_POOL } from '../src/data/cities.js';
 import { LAYER_STYLES, paintLayer, styleName } from '../src/globe/layerStyles.js';
 import { traceWind } from '../src/globe/windField.js';
 import { buildHash, parseHash } from '../src/state/route.js';
+import { createStore } from '../src/state/store.js';
 import { sanitizeCity } from '../src/utils/city.js';
 import { distance, planTour } from '../src/utils/tour.js';
 
 // The ticker listens to the document as soon as it is imported.
 vi.hoisted(() => (globalThis.document ??= { hidden: false, addEventListener() {} }));
+vi.mock('../src/api/weather.js', async (original) => ({ ...(await original()), fetchBrief: vi.fn() }));
 
 const NOW = Date.UTC(2026, 11, 29, 18);
 const json = (body) => new Response(JSON.stringify(body));
@@ -163,5 +167,76 @@ describe('tour plan', () => {
     const legs = stops.map((s) => distance(pool[4], s.city));
     expect(legs[0]).toBe(Math.min(...legs));
     expect(planTour([])).toEqual([]);
+  });
+});
+
+describe('tour journey', () => {
+  let store;
+  let actions;
+  let tour;
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    fetchBrief.mockResolvedValue(pool.map(() => ({ current: now(), offset: 0 })));
+    const { createTour } = await import('../src/app/tour.js');
+    store = createStore({ tour: null, city: pool[4], view: 'explore', weatherStatus: 'ready', weatherFailed: false, weatherError: null, prefs: { animations: null }, reducedMotion: false });
+    actions = { closeDiscovery: vi.fn(), selectCity: vi.fn((city, { view }) => store.set({ city, view })) };
+    tour = createTour(store, actions);
+  });
+  afterEach(() => {
+    tour.stop();
+    vi.useRealTimers();
+  });
+  const state = () => store.get().tour;
+
+  it('moves on by itself, marks its stops as passing and comes to an end', async () => {
+    await tour.start();
+    expect(state()).toMatchObject({ status: 'playing', index: 0 });
+    vi.advanceTimersByTime(STAY_MS);
+    expect(state()).toMatchObject({ status: 'playing', index: 1 });
+    expect(actions.selectCity.mock.calls.every(([, o]) => o.passing)).toBe(true);
+    vi.advanceTimersByTime(STAY_MS * 7);
+    expect(state()).toMatchObject({ status: 'done', index: 6 });
+  });
+  it('pauses for the visitor and returns to the same stop', async () => {
+    await tour.start();
+    tour.go(1);
+    const stop = store.get().city;
+    store.set({ city: pool[0].id === stop.id ? pool[1] : pool[0] });
+    expect(state().status).toBe('paused');
+    vi.advanceTimersByTime(STAY_MS * 3);
+    expect(state().index).toBe(1);
+    tour.play();
+    expect(store.get().city).toBe(stop);
+    expect(state().status).toBe('playing');
+    store.set({ view: 'compare' });
+    expect(state().status).toBe('paused');
+  });
+  it('waits for the weather and stops after two places without any', async () => {
+    await tour.start();
+    store.set({ weatherStatus: 'loading' });
+    vi.advanceTimersByTime(STAY_MS * 2);
+    expect(state().index).toBe(0);
+    store.set({ weatherStatus: 'error', weatherFailed: true, weatherError: 'offline' });
+    vi.advanceTimersByTime(SKIP_MS * 2);
+    expect(state()).toMatchObject({ status: 'paused', index: 1, error: 'offline' });
+  });
+  it('does not move by itself with reduced motion', async () => {
+    store.set({ reducedMotion: true });
+    await tour.start();
+    vi.advanceTimersByTime(STAY_MS * 2);
+    expect(state()).toMatchObject({ status: 'paused', index: 0 });
+    tour.go(1);
+    expect(state()).toMatchObject({ status: 'paused', index: 1 });
+    tour.go(-5);
+    expect(state().index).toBe(1);
+  });
+  it('reports a failed start and ignores an answer that comes after closing', async () => {
+    fetchBrief.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'timeout' }));
+    await tour.start();
+    expect(state()).toMatchObject({ status: 'error', error: 'timeout' });
+    const late = tour.start();
+    tour.stop();
+    await late;
+    expect(state()).toBeNull();
   });
 });

@@ -62,7 +62,8 @@ export function createActions(store, notify) {
   }
 
   const actions = {
-    selectCity(raw, { view } = {}) {
+    /** `passing` marks stops of the world tour, which are not the visitor's own choices. */
+    selectCity(raw, { view, passing = false } = {}) {
       const city = sanitizeCity(canonical(raw));
       if (!city) return;
       const patch = { city, view: view ?? (['compare', 'past'].includes(store.get().view) ? store.get().view : 'explore') };
@@ -72,7 +73,7 @@ export function createActions(store, notify) {
         return;
       }
       store.set({ ...patch, weather: null, air: null, airStatus: 'loading', weatherStatus: 'loading', previewTime: null, selectedDay: null });
-      if (city.kind !== 'me') {
+      if (city.kind !== 'me' && !passing) {
         persist('last-city', city);
         actions.remember(city);
       }
@@ -219,6 +220,7 @@ export function createActions(store, notify) {
     /** Finds a matching city among the sample pool with one batched request (cached 10 min). */
     async discover(category) {
       discoverRequest?.abort();
+      store.set({ tour: null }); // one guide at a time
       const request = (discoverRequest = new AbortController());
       const previous = store.get().discovery;
       store.set({ discovery: { status: 'loading', category } });

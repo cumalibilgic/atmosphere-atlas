@@ -9,6 +9,7 @@ import './styles/responsive.css';
 import { defaultDate, validDate } from './api/archive.js';
 import { createActions } from './app/actions.js';
 import { motionAllowed, selectConditions } from './app/selectors.js';
+import { createTour } from './app/tour.js';
 import { COMPARE_COLORS, createComparison } from './components/comparison.js';
 import { createDetails } from './components/details.js';
 import { createDiscover } from './components/discover.js';
@@ -20,6 +21,7 @@ import { createCitySearch } from './components/search.js';
 import { createAbout, createSettings } from './components/settings.js';
 import { createTimeline } from './components/timeline.js';
 import { showToast } from './components/toast.js';
+import { createTourPlayer } from './components/tour.js';
 import { createWeatherPanel } from './components/weatherPanel.js';
 import { CITY_POOL, DEFAULT_CITY } from './data/cities.js';
 import { createAmbientSound } from './effects/ambientSound.js';
@@ -67,6 +69,7 @@ const store = createStore({
   layer: null, // { name, status, field } of the global model layer on the globe
   pastDate: validDate(route.date) ?? defaultDate(), // Time Machine
   past: { status: 'loading' },
+  tour: null, // { status, stops, index, error } of the world tour
   locating: false,
   light: 'live',
   sceneKind: null,
@@ -81,7 +84,8 @@ const notify = (key, params = {}, action) => {
   showToast(t(key, params.city ? { ...params, city: cityLabel(params.city, lang) } : params), action);
 };
 const actions = createActions(store, notify);
-const ctx = { store, actions };
+const tour = createTour(store, actions);
+const ctx = { store, actions, tour };
 
 /* ---------- language, theme and motion on <html> ---------- */
 hydrateIcons();
@@ -106,6 +110,7 @@ const cityView = () => (store.get().view === 'past' ? 'past' : 'explore');
 const sound = createAmbientSound();
 createCitySearch($('#search'), { store, id: 'main', recents: () => store.get().history.slice(0, 6), onSelect: (city) => actions.selectCity(city, { view: cityView() }) });
 createDiscover($('#discover'), ctx);
+createTourPlayer($('#tour'), ctx);
 createLayers($('#layers'), ctx);
 createWeatherPanel($('#hero'), ctx);
 createTimeline($('#timeline'), ctx);
@@ -147,11 +152,12 @@ store.watch(['city'], ({ view, city, compare }) => {
 store.watch(['view', 'city', 'pastDate'], ({ view }) => view === 'past' && actions.loadPast());
 store.watch(['weatherFailed'], ({ weatherFailed }) => $('#app').classList.toggle('has-failed', weatherFailed));
 let routed = {}; // what the current history entry stands for
-store.watch(['view', 'city', 'pastDate'], ({ view, city, pastDate }) => {
+store.watch(['view', 'city', 'pastDate'], ({ view, city, pastDate, tour: journey }) => {
   const hash = buildHash(view, city, pastDate);
-  // Other dates for the same city replace the entry: "back" leaves them in one step.
-  const passing = view === 'past' && routed.view === view && sameCity(city, routed.city);
-  routed = { view, city };
+  // Later stops of a tour, and other dates for the same city, replace the entry: "back" leaves them in one step.
+  const stop = sameCity(city, journey?.stops[journey.index]?.city);
+  const passing = (stop && routed.stop) || (view === 'past' && routed.view === view && sameCity(city, routed.city));
+  routed = { view, city, stop };
   if (city && hash !== location.hash) history[location.hash && !passing ? 'pushState' : 'replaceState'](null, '', hash);
   document.title = city ? `${cityLabel(city, store.get().prefs.lang)} · Atmosphere Atlas` : 'Atmosphere Atlas';
 });
@@ -301,6 +307,7 @@ async function startGlobe() {
       start: s.city ?? DEFAULT_CITY,
       onPick: pick,
       onSelect: select,
+      onUserMove: tour.pause,
       onLost() {
         scene?.destroy();
         notify('toast.contextLost');
